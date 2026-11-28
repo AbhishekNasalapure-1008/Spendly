@@ -1,0 +1,170 @@
+import 'features/groups/trip_screen.dart';
+import 'features/groups/settlement_screen.dart';
+import 'features/guest/profile.dart';
+import 'features/groups/groups.dart';
+import 'features/personal/history.dart';
+import 'features/planning/loans.dart';
+import 'dart:async';
+import 'core/schema.dart';
+import 'features/planning/recurring.dart';
+import 'features/planning/schedule_book.dart';
+import 'features/personal/ledger.dart';
+import 'features/personal/expense_form.dart';
+import 'features/personal/budgets.dart';
+import 'features/personal/details.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'core/store.dart';
+import 'core/widgets.dart';
+import 'features/guest/guest.dart';
+import 'features/home/home.dart';
+
+void main() {
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+  runApp(const ProviderScope(child: Spendly()));
+}
+
+final router = GoRouter(
+    redirect: (context, state) async {
+      if (state.uri.path == '/' || state.uri.path == '/setup') return null;
+      try {
+        final guest = await ProviderScope.containerOf(context, listen: false)
+            .read(dashboardProvider.future);
+        return guest == null ? '/' : null;
+      } catch (_) {
+        return '/';
+      }
+    },
+    routes: [
+      GoRoute(path: '/', builder: (_, __) => const Entry(), routes: [
+        GoRoute(path: 'activity', builder: (_, __) => const History()),
+        GoRoute(path: 'groups', builder: (_, __) => const Groups(), routes: [
+          GoRoute(
+              path: ':id',
+              builder: (_, s) =>
+                  TripScreen(int.tryParse(s.pathParameters['id']!) ?? -1),
+              routes: [
+                GoRoute(
+                    path: 'settlements',
+                    builder: (_, s) => SettlementScreen(
+                        int.tryParse(s.pathParameters['id']!) ?? -1)),
+                GoRoute(
+                    path: ':section',
+                    builder: (_, s) => TripScreen(
+                        int.tryParse(s.pathParameters['id']!) ?? -1,
+                        section: s.pathParameters['section']!)),
+              ])
+        ]),
+        GoRoute(path: 'profile', builder: (_, __) => const Profile(), routes: [
+          GoRoute(
+              path: 'budget', builder: (_, __) => const Budgets(selected: 4)),
+          GoRoute(
+              path: 'reminders',
+              builder: (_, __) => const Recurring(selected: 4)),
+        ])
+      ]),
+      GoRoute(path: '/expenses/new', builder: (_, __) => const ExpenseForm()),
+      GoRoute(
+          path: '/expenses/:id',
+          builder: (_, s) =>
+              ExpensePage(int.tryParse(s.pathParameters['id']!))),
+      GoRoute(
+          path: '/expenses/:id/edit',
+          builder: (_, s) =>
+              ExpensePage(int.tryParse(s.pathParameters['id']!), edit: true)),
+      GoRoute(path: '/budgets', builder: (_, __) => const Budgets()),
+      GoRoute(path: '/loans', builder: (_, __) => const Loans()),
+      GoRoute(path: '/recurring', builder: (_, __) => const Recurring()),
+      GoRoute(path: '/setup', builder: (_, __) => const Setup()),
+    ]);
+
+class Spendly extends ConsumerStatefulWidget {
+  const Spendly({super.key});
+  @override
+  ConsumerState<Spendly> createState() => _SpendlyState();
+}
+
+class _SpendlyState extends ConsumerState<Spendly> {
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+  Timer? midnight;
+  late final AppLifecycleListener lifecycle;
+  @override
+  void initState() {
+    super.initState();
+    lifecycle = AppLifecycleListener(onResume: refreshDay);
+    scheduleMidnight();
+  }
+
+  void scheduleMidnight() {
+    midnight?.cancel();
+    final now = DateTime.now();
+    midnight = Timer(
+        DateTime(now.year, now.month, now.day + 1).difference(now), refreshDay);
+  }
+
+  Future<void> refreshDay() async {
+    scheduleMidnight();
+    try {
+      final db = await ref.read(databaseProvider.future);
+      await ScheduleBook(db).catchUp(dayKey(DateTime.now()));
+      if (mounted) {
+        ref.read(changes.notifier).state++;
+        ref.invalidate(dashboardProvider);
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.currentState?.showSnackBar(SnackBar(
+            content: const Text('Could not refresh scheduled payments.'),
+            action: SnackBarAction(label: 'Retry', onPressed: refreshDay)));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    lifecycle.dispose();
+    midnight?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(
+      scaffoldMessengerKey: messenger,
+      title: 'Spendly',
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
+      theme: ThemeData(
+          colorScheme:
+              ColorScheme.fromSeed(seedColor: green).copyWith(primary: green),
+          scaffoldBackgroundColor: const Color(0xfff6f8f5),
+          filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 49),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)))),
+          inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none))));
+}
+
+class Entry extends ConsumerWidget {
+  const Entry({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(dashboardProvider).when(
+          data: (data) => data == null ? const Welcome() : Home(data),
+          loading: () => const BrandLoading(),
+          error: (_, __) => Scaffold(
+              body: Center(
+                  child: FilledButton(
+                      onPressed: () {
+                        ref.invalidate(databaseProvider);
+                        ref.invalidate(dashboardProvider);
+                      },
+                      child:
+                          const Text('Could not open local records. Retry')))));
+}
