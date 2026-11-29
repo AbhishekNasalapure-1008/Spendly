@@ -186,9 +186,9 @@ class SettlementBook {
   // ── Read ──────────────────────────────────────────────────────────────────
 
   Future<SettlementState> read(int tripId) =>
-      db.transaction((tx) => _read(tx, tripId));
+      db.transaction((tx) => readInTransaction(tx, tripId));
 
-  Future<SettlementState> _read(Transaction tx, int tripId) async {
+  Future<SettlementState> readInTransaction(Transaction tx, int tripId) async {
     // All members (including removed — preserved for history).
     final members = await tx.rawQuery(
         'SELECT id, name, active FROM members WHERE trip=? ORDER BY id',
@@ -334,7 +334,7 @@ class SettlementBook {
         }
 
         // Overpayment guard: payer must owe at least [amount] in net.
-        final snapshot = await _read(tx, tripId);
+        final snapshot = await readInTransaction(tx, tripId);
         final state = {
           0: -snapshot.poolBalance,
           for (final b in snapshot.balances) b.id: b.netBalance

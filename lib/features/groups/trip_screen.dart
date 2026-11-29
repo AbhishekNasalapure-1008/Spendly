@@ -307,6 +307,9 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => open(tool.$2)),
             ListTile(
+                title: const Text('Trip report'),
+                onTap: () => context.push('/reports?trip=$id')),
+            ListTile(
                 title: const Text('Settlements'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/groups/$id/settlements')),

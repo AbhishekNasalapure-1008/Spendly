@@ -58,6 +58,11 @@ class Home extends ConsumerWidget {
                         backgroundColor: const Color(0xff38564a))
                   ]))),
       const SizedBox(height: 20),
+      ListTile(
+          title: const Text('Reports & insights'),
+          leading: const Icon(Icons.bar_chart),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/reports')),
       const Text('Quick actions',
           style: TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 10),
@@ -72,8 +77,7 @@ class Home extends ConsumerWidget {
                       child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: Column(children: [
-                            Icon(action.$2,
-                                color: green),
+                            Icon(action.$2, color: green),
                             Text(action.$1,
                                 style: const TextStyle(fontSize: 10))
                           ])))))
