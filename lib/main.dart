@@ -1,5 +1,6 @@
 import 'features/groups/trip_screen.dart';
 import 'features/groups/settlement_screen.dart';
+import 'features/reports/reports_screen.dart';
 import 'features/guest/profile.dart';
 import 'features/groups/groups.dart';
 import 'features/personal/history.dart';
@@ -38,6 +39,11 @@ final router = GoRouter(
     },
     routes: [
       GoRoute(path: '/', builder: (_, __) => const Entry(), routes: [
+        GoRoute(
+            path: 'reports',
+            builder: (_, s) => ReportsScreen(
+                fromProfile: s.uri.queryParameters['from'] == 'profile',
+                trip: int.tryParse(s.uri.queryParameters['trip'] ?? ''))),
         GoRoute(path: 'activity', builder: (_, __) => const History()),
         GoRoute(path: 'groups', builder: (_, __) => const Groups(), routes: [
           GoRoute(

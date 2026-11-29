@@ -1,3 +1,4 @@
+import 'package:spendly/features/reports/reports_screen.dart';
 import 'package:spendly/features/groups/settlement_screen.dart';
 import 'package:spendly/features/groups/settlement_book.dart';
 import 'package:spendly/features/groups/trip_book.dart';
@@ -43,6 +44,12 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/');
+    await tester.ensureVisible(find.text('Reports & insights'));
+    await tester.tap(find.text('Reports & insights'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReportsScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     router.push('/groups/1/settlements');
     await tester.pumpAndSettle();
     expect(find.byType(SettlementScreen), findsOneWidget);
