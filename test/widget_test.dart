@@ -16,8 +16,10 @@ void main() {
         overrides: [dashboardProvider.overrideWith((ref) async => null)],
         child: const Spendly()));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Open Profile & Settings'), findsNothing);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(find.text('Continue as guest'), findsOneWidget);
+    expect(find.byTooltip('Open Profile & Settings'), findsNothing);
   });
 }

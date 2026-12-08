@@ -36,16 +36,19 @@ class ExpensePage extends ConsumerWidget {
   final bool edit;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    const appBar = SpendlyAppBar(backFallback: '/activity');
     final missing = Scaffold(
+        appBar: appBar,
         body: Center(
             child: TextButton(
                 onPressed: () => context.go('/activity'),
                 child: const Text('Expense unavailable. View transactions'))));
     if (id == null) return missing;
     return ref.watch(expenseProvider(id!)).when(
-        loading: () => const BrandLoading(),
+        loading: () => const Scaffold(
+            appBar: appBar, body: Center(child: CircularProgressIndicator())),
         error: (_, __) =>
-            Scaffold(body: Retry(() => ref.invalidate(expenseProvider(id!)))),
+            Scaffold(appBar: appBar, body: Retry(() => ref.invalidate(expenseProvider(id!)))),
         data: (row) {
           if (row == null) return missing;
           return edit ? ExpenseForm(original: row) : Details(row);
@@ -146,6 +149,8 @@ class Details extends ConsumerWidget {
       TextButton(
           onPressed: () => remove(context, ref),
           child: const Text('Delete expense'))
-    ], footer: const FinanceNav(1));
+    ],
+          appBar: const SpendlyAppBar(backFallback: '/activity'),
+          footer: const FinanceNav(1));
   }
 }

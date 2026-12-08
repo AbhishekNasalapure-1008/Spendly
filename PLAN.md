@@ -4,10 +4,10 @@ The supplied Figma page has 18 mobile frames. The flows below are inferred from 
 
 1. **Offline guest foundation — implemented.** Welcome (07) → Profile Setup (08) → Home dashboard (01). Guest profiles and spending persist in SQLite. Chrome refresh persistence verified.
 2. **Personal spending — implemented.** Activity and See all open Transactions (02). Search titles, combine category and inclusive date-range filters, and inspect monthly subtotals. Add expense (03) records the amount in integer paise, title, category, date, payment method and notes. Budget Management (09) stores separate overall and category limits by calendar month, with progress, remaining amounts and overspending. Transaction Details (12) supports editing, confirmed deletion and local PNG/JPEG receipts up to 5 MB.
-3. **Loans and recurring expenses — implemented.** Home links to Loans & Borrowing (11) and Recurring Expenses (10). Loan records track direction, counterparty, principal, dates, notes and individual repayments. Repaid loans can be closed with their history intact. Recurring schedules support weekly, monthly, quarterly and yearly payments, editing, pausing, resuming and cancellation. Reports & Analytics (17) and exports remain future work.
+3. **Loans and recurring expenses — implemented.** Home links to Loans & Borrowing (11) and Recurring Expenses (10). Loan records track direction, counterparty, principal, dates, notes and individual repayments. Repaid loans can be closed with their history intact. Recurring schedules support weekly, monthly, quarterly and yearly payments, editing, pausing, resuming and cancellation. Reports & Analytics (17) and exports are delivered in Milestone 6.
 4. **Group trip management — implemented.** Groups and Profile (18) have working tab destinations. Trips (04, 13) support editable dates and descriptions, status changes, members, treasurer assignment, contributions (14), expense submissions with receipts (15), local treasurer review (05), and filtered activity history (16). Profile supports guest name editing and access to budgets and reminders.
 5. **Group settlements (06) — implemented.** Trip Details opens balances, suggested payments and transfer history. See the verification record below.
-6. **Android acceptance** — Exercise offline restart, error recovery, database migration, accessibility and design comparisons. Optional Supabase sharing follows local release.
+6. **Reports, exports and settings — implemented under the expanded Milestone 6 brief.** The earlier plan assigned this number to Android acceptance. The Galaxy A55 acceptance record below lists the verified workflows and remaining release checks. Optional online sharing requires a separate approved stage.
 
 Shared components include the wordmark, section headings, dark summary cards, progress bars, quick actions, labeled fields, primary buttons, transaction rows and five-destination navigation. Use actual Android system bars and empty ledger states on new devices.
 
@@ -21,7 +21,7 @@ Schema version 4 adds loans, repayments, schedules and occurrence markers. Loan 
 
 Chrome verification covered partial and full repayment, closing, reload persistence, schedule creation and editing, pause/resume/cancel, a single generated expense after refresh, and downloading a calendar event for the next payment. The calendar app handles imported alerts. Android opens its calendar editor for the user to save the event and choose an alert. Later schedule edits do not change exported events.
 
-The automated suite passed nine tests, including database reopen, repayment arithmetic, month-end and leap-year scheduling, duplicate prevention and the existing personal-finance regressions. Static analysis, the web release build and Android debug APK build passed. Android runtime migration, calendar handoff, document picking and restart persistence remain acceptance tasks. The handset requires ADB authorization. At the end of Milestone 3, settlement and Android on-device acceptance remained open.
+The automated suite passed nine tests, including database reopen, repayment arithmetic, month-end and leap-year scheduling, duplicate prevention and the existing personal-finance regressions. Static analysis, the web release build and Android debug APK build passed. At the end of Milestone 3, settlement was planned for Milestone 5. Android on-device acceptance awaited an authorized handset.
 
 
 ## Group ledger and verification
@@ -45,4 +45,39 @@ Schema v7 preserves existing peer transfers and their IDs. New transfers have a 
 
 The 38-test suite passed, including the personal finance, loans, recurring expenses and trip regressions. Settlement coverage includes equal, fixed and rounded percentage shares, selected and removed participants, rejected and pending submissions, different contributions, mixed payments, idle trips, unused cash, partial and full transfers, retry deduplication, migration of a populated v5 trip through v6 to v7, audited repair and database reopen. Static analysis passed.
 
-The release web build and Android debug APK built successfully. In headless Chrome, an isolated guest created a trip, contributed ₹100.50 and approved a receipted ₹25.25 pool expense. The Settlements screen recorded the ₹75.25 pool refund, retained its history and zero available cash after a page refresh, and recorded the remaining peer payment. All balances reached zero and Back returned to the trip with zero available. Android device runtime and upgrade acceptance remain pending because Flutter listed only Windows, Chrome and Edge. A mathematically valid legacy split can only be interpreted from its saved values; the previous form did not log unsaved edits.
+The release web build and Android debug APK built successfully. In headless Chrome, an isolated guest created a trip, contributed ₹100.50 and approved a receipted ₹25.25 pool expense. The Settlements screen recorded the ₹75.25 pool refund, retained its history and zero available cash after a page refresh, and recorded the remaining peer payment. All balances reached zero and Back returned to the trip with zero available. At the Milestone 5 audit, Flutter listed only desktop and browser targets. A mathematically valid legacy split can only be interpreted from its saved values; the previous form did not log unsaved edits.
+
+## Milestone 6 verification
+
+| Scope | Implementation and verification |
+|---|---|
+| Personal analytics | A read transaction covers dated expenses, category subtotals, monthly trend (including empty months), overall/category monthly budgets, current loan balances and next active recurring charges. Exact-paise fixtures exercise inclusive boundaries and partial-month budgets. Labeled horizontal bars use Flutter's existing Material controls and semantics; no chart package is required. |
+| Trip analytics | The report queries approved expense details and reads the M5 settlement service in the same SQLite transaction. Per-expense allocations use the M5 split function. Tests check unequal one-paise rounding, contribution totals, remaining pool cash, peer payments, refunds and zero final balances. |
+| PDFs and CSVs | Both formats consume the displayed snapshot. PDF uses locally bundled DejaVu Sans (license in assets/fonts); CSV exports escape quotes and neutralize formula-like text cells. Automated checks cover empty data, PDF structure, CSV fields and decimal precision. Chrome downloads of both formats for both report types were opened and checked; both pages of the sample group PDF and the personal PDF were rendered for visual review. |
+| Settings and navigation | Home, Profile and Trip Details link to Reports. Profile retains local name editing, INR, budgets and recurring reminders, with export access and app version. Automated coverage includes navigation and a real SQLite close/reopen. The Chrome acceptance run edited the guest to Asha and verified the exported name. |
+| Sharing | Android uses ACTION_SEND with a read-only URI grant restricted to the report cache directory. Text summary sharing uses the system chooser. Chrome downloads files and offers a copyable trip summary. No runtime storage permissions are requested. |
+| Platform checks | Dependency resolution, static analysis, 44 automated tests (38 existing plus six new tests), web release build and Android debug build passed. Physical Android testing followed on the Galaxy A55. See the acceptance record below. |
+
+Chrome verification used an isolated profile. It checked the chart labels and bars for a ₹17.45 expense, current/prior-month filtering, PDF/CSV content and reload persistence. A trip's ₹100.50 contribution and ₹25.25 pool expense produced a ₹75.25 refund, a ₹12.62 peer payment and two zero member balances. The run recorded those payments, refreshed the app and checked the exported trip history. The custom range calculation was exercised in SQLite tests. Exact visual comparison with Figma remains pending: frame metadata for screens 17 and 18 was available, but the Starter quota blocked design context and rendered screenshots.
+
+SQLite remains at v7. Backup/restore was outside the existing plan. Exported files intentionally contain member names and item titles; receipt data and private notes are omitted. Android report cache files are app-private and previous files older than one day are pruned on the next file export. Recipients control any copies they save.
+
+Public report links and synchronized writes are deferred. An online stage would need authenticated ownership, authorized trip membership, server-side checks for approvals and settlements, and explicit opt-in publication of a sanitized, revocable read-only snapshot with expiration. Local member switching cannot authorize backend actions.
+
+## Galaxy A55 acceptance — 29 November 2026
+
+The primary app launched on a Samsung Galaxy A55 (SM-A556E), Android 16, API 36. The interaction tests ran in a separate debug package on the same handset using synthetic records to protect the primary guest profile.
+
+| Workflow | Observed on the handset |
+|---|---|
+| Guest and personal finance | Onboarding, profile editing, all four main destinations and Back worked. Editing a ₹17.45 expense to ₹20.01 left ₹79.99 of a ₹100 budget and ₹9.99 of a ₹30 category limit. Deleting a disposable expense restored the prior total. |
+| Loans and schedules | A ₹23.44 repayment on ₹123.45 lent left ₹100.01 outstanding. A ₹50.09 recurring charge posted once across restart. |
+| Trip settlement | A pending ₹25.25 expense left a ₹100.50 pool untouched. Treasurer approval reduced it to ₹75.25. Cancelling a payment preserved history. Recording the ₹75.25 refund and ₹12.62 peer payment settled both members. |
+| Reports and documents | Personal and trip reports each produced a PDF and CSV. The exported amounts were checked, the Android share sheet opened, and Back returned to the app. Android's document picker attached a synthetic PNG receipt. |
+| Local persistence | After force-stop and cold launch, the profile, expenses, schedule occurrence, loan and group ledger persisted. The stored receipt matched the selected file byte for byte. SQLite v7 integrity and foreign-key checks passed. |
+
+Remaining handset checks include reading a shared file in a separate recipient app, TalkBack and maximum font size, upgrading an older installed database in place, calendar handoff, and cold launch with networking explicitly disabled. The recorded cold-launch test verified persistence without varying the network setting.
+
+## Selective cleanup verification
+
+After removing the four approved generated directories, dependency resolution, static analysis, all 44 regression tests, the Android debug build and the web build passed. Both browser SQLite runtime files matched their source copies in the rebuilt web output.

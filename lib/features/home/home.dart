@@ -20,7 +20,7 @@ class Home extends ConsumerWidget {
       ('Split bill', Icons.swap_horiz, () => context.go('/groups')),
       ('Lend / owe', Icons.north_east, () => context.push('/loans'))
     ];
-    return PageBody([
+    final content = <Widget>[
       const SizedBox(height: 18),
       Text('Hello, ${data.name} 👋',
           style: const TextStyle(color: muted, fontSize: 12)),
@@ -58,6 +58,11 @@ class Home extends ConsumerWidget {
                         backgroundColor: const Color(0xff38564a))
                   ]))),
       const SizedBox(height: 20),
+      ListTile(
+          title: const Text('Reports & insights'),
+          leading: const Icon(Icons.bar_chart),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/reports')),
       const Text('Quick actions',
           style: TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 10),
@@ -72,16 +77,17 @@ class Home extends ConsumerWidget {
                       child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: Column(children: [
-                            Icon(action.$2,
-                                color: green),
+                            Icon(action.$2, color: green),
                             Text(action.$1,
                                 style: const TextStyle(fontSize: 10))
                           ])))))
       ]),
       const SizedBox(height: 20),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        const Text('Recent transactions',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        const Flexible(
+          child: Text('Recent transactions',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
         TextButton(
             onPressed: () => context.go('/activity'),
             child: const Text('See all'))
@@ -115,6 +121,17 @@ class Home extends ConsumerWidget {
                   },
                   loading: () => 'Loading payments…',
                   error: (_, __) => 'Open recurring expenses'))),
-    ], footer: const FinanceNav(0));
+    ];
+    return Scaffold(
+      appBar: const SpendlyAppBar(),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: content,
+        ),
+      ),
+      bottomNavigationBar: const FinanceNav(0),
+    );
   }
 }

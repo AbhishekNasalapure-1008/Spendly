@@ -13,14 +13,6 @@ const categories = {
   'Other': Icons.add,
 };
 
-void backTo(BuildContext context, String fallback) {
-  if (context.canPop()) {
-    context.pop();
-  } else {
-    context.go(fallback);
-  }
-}
-
 class FinanceNav extends StatelessWidget {
   const FinanceNav(this.selected, {super.key});
   final int selected;

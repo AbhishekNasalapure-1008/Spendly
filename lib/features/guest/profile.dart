@@ -36,6 +36,13 @@ class Profile extends ConsumerWidget {
                         subtitle: const Text(
                             'Manage recurring payments and calendar reminders'),
                         onTap: () => context.push('/profile/reminders')),
+                    ListTile(
+                        title: const Text('Export your data'),
+                        subtitle:
+                            const Text('Reports & insights · PDF and CSV'),
+                        onTap: () => context.push('/reports?from=profile')),
+                    const InfoCard('About SPENDLY',
+                        'Student Finance App · Version 1.0.0 (1)'),
                     const InfoCard(
                         'Your data', 'Records are saved on this device.'),
                     FilledButton(
@@ -69,5 +76,7 @@ class Profile extends ConsumerWidget {
                         })
                   ]);
             })
-      ], footer: const FinanceNav(4));
+      ],
+          appBar: const SpendlyAppBar(backFallback: '/', showProfile: false),
+          footer: const FinanceNav(4));
 }
