@@ -20,7 +20,7 @@ class Home extends ConsumerWidget {
       ('Split bill', Icons.swap_horiz, () => context.go('/groups')),
       ('Lend / owe', Icons.north_east, () => context.push('/loans'))
     ];
-    return PageBody([
+    final content = <Widget>[
       const SizedBox(height: 18),
       Text('Hello, ${data.name} 👋',
           style: const TextStyle(color: muted, fontSize: 12)),
@@ -84,8 +84,10 @@ class Home extends ConsumerWidget {
       ]),
       const SizedBox(height: 20),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        const Text('Recent transactions',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        const Flexible(
+          child: Text('Recent transactions',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
         TextButton(
             onPressed: () => context.go('/activity'),
             child: const Text('See all'))
@@ -119,6 +121,37 @@ class Home extends ConsumerWidget {
                   },
                   loading: () => 'Loading payments…',
                   error: (_, __) => 'Open recurring expenses'))),
-    ], footer: const FinanceNav(0));
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: 20,
+        title: const BrandHeader(),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        scrolledUnderElevation: 0,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton(
+              tooltip: 'Open Profile & Settings',
+              onPressed: () => context.push('/profile'),
+              icon: const CircleAvatar(
+                radius: 17,
+                backgroundColor: ink,
+                child: Icon(Icons.person_outline, size: 21, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: content,
+        ),
+      ),
+      bottomNavigationBar: const FinanceNav(0),
+    );
   }
 }
