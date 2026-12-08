@@ -76,5 +76,7 @@ class Profile extends ConsumerWidget {
                         })
                   ]);
             })
-      ], footer: const FinanceNav(4));
+      ],
+          appBar: const SpendlyAppBar(backFallback: '/', showProfile: false),
+          footer: const FinanceNav(4));
 }

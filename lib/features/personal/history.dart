@@ -19,13 +19,13 @@ class _HistoryState extends ConsumerState<History> {
   Widget build(BuildContext context) {
     final locale = MaterialLocalizations.of(context);
     return Scaffold(
+        appBar: const SpendlyAppBar(),
         bottomNavigationBar: const FinanceNav(1),
         body: SafeArea(
+            top: false,
             child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
                 children: [
-              const BrandHeader(),
-              const SizedBox(height: 16),
               const Heading('Transactions', 'Your personal spending history'),
               TextField(
                   decoration: const InputDecoration(

@@ -259,13 +259,17 @@ class _TripScreenState extends ConsumerState<TripScreen> {
           ]));
   @override
   Widget build(BuildContext context) => ref.watch(tripData(id)).when(
-      loading: () => const BrandLoading(),
+      loading: () => Scaffold(
+          appBar: SpendlyAppBar(backFallback: backDestination),
+          body: const Center(child: CircularProgressIndicator())),
       error: (_, __) => PageBody([
             Retry(() => ref.invalidate(tripData(id))),
             TextButton(
                 onPressed: () => context.go('/groups'),
-                child: const Text('Back to trips'))
-          ], footer: const FinanceNav(3)),
+                child: const Text('View all trips')),
+          ],
+          appBar: SpendlyAppBar(backFallback: backDestination),
+          footer: const FinanceNav(3)),
       data: (d) {
         final t = d.trip, active = t['status'] == 'Active';
         final actor = d.members.firstWhere((m) => m['id'] == t['actor']);
@@ -276,14 +280,6 @@ class _TripScreenState extends ConsumerState<TripScreen> {
           'history': 'Group activity'
         };
         return PageBody([
-          Align(
-              alignment: Alignment.centerLeft,
-              child: BackButton(
-                  onPressed: () => backTo(
-                      context,
-                      widget.section == 'overview'
-                          ? '/groups'
-                          : '/groups/$id'))),
           Heading(
               titles[widget.section] ?? t['name'] as String,
               widget.section == 'overview'
@@ -392,8 +388,13 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                     ListTile(title: Text(e['details'] as String))
                   ]))
           ]
-        ], footer: const FinanceNav(3));
+        ],
+          appBar: SpendlyAppBar(backFallback: backDestination),
+          footer: const FinanceNav(3));
       });
+
+  String get backDestination =>
+      widget.section == 'overview' ? '/groups' : '/groups/$id';
 }
 
 class SubmitExpense extends StatefulWidget {

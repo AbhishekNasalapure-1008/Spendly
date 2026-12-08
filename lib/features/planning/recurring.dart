@@ -233,5 +233,7 @@ class Recurring extends ConsumerWidget {
                         child: const Text('Add recurring expense'))
                   ]);
             })
-      ], footer: FinanceNav(selected));
+      ],
+          appBar: SpendlyAppBar(backFallback: selected == 4 ? '/profile' : '/'),
+          footer: FinanceNav(selected));
 }

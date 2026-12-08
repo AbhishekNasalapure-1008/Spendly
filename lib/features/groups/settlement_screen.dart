@@ -130,20 +130,16 @@ class _SettlementScreenState extends ConsumerState<SettlementScreen>
   Widget build(BuildContext context) {
     final async = ref.watch(settlementProvider(tripId));
     return Scaffold(
+        appBar: SpendlyAppBar(backFallback: '/groups/$tripId'),
         bottomNavigationBar: const FinanceNav(3),
         body: SafeArea(
+            top: false,
             child: Column(children: [
           Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(children: [
-                      BackButton(
-                          onPressed: () => backTo(context, '/groups/$tripId')),
-                      const BrandHeader()
-                    ]),
-                    const SizedBox(height: 16),
                     const Heading('Settlements', 'Who owes whom — clear it up'),
                   ])),
           TabBar(

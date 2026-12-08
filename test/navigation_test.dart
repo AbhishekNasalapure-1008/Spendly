@@ -53,6 +53,8 @@ void main() {
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
     expect(find.text('Profile & settings'), findsOneWidget);
+    expect(shortcut, findsNothing);
+    expect(find.byType(AppBar), findsOneWidget);
     expect(tester.widget<BottomNavigationBar>(tabs).currentIndex, 4);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -60,6 +62,61 @@ void main() {
     expect(tester.widget<BottomNavigationBar>(tabs).currentIndex, 0);
     expect(position.pixels, offset);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Expense form keeps its header, draft and Save action across Profile and Back',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(overrides: [
+      expenseProvider(1).overrideWith((_) async => {
+            'id': 1, 'title': 'Bus fare', 'amount': 100, 'category': 'Travel',
+            'occurred': 0, 'payment': 'Cash', 'notes': '',
+          }),
+      dashboardProvider.overrideWith((_) async =>
+          (name: 'Guest', budget: 500, spent: 0, recent: <RowData>[])),
+      loansProvider.overrideWith((_) async => []),
+      schedulesProvider.overrideWith((_) async => []),
+    ], child: const Spendly()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add expense'), findsOneWidget);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+    final header = tester.getRect(find.byType(AppBar));
+    await tester.enterText(find.byType(TextFormField).at(1), 'Test lunch');
+    final save = find.text('Save expense');
+    await tester.ensureVisible(save);
+    final shortcut = find.byTooltip('Open Profile & Settings');
+    expect(tester.getRect(find.byType(AppBar)), header);
+    expect(save.hitTestable(), findsOneWidget);
+    await tester.tap(shortcut);
+    await tester.pumpAndSettle();
+    expect(find.text('Profile & settings'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(save.hitTestable(), findsOneWidget);
+    expect(find.text('Test lunch'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/');
+
+    router.push('/expenses/1');
+    await tester.pumpAndSettle();
+    expect(find.text('Transaction details'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Edit expense'), 180);
+    expect(tester.getRect(find.byType(AppBar)), header);
+    await tester.tap(find.text('Edit expense'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit expense'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit expense').hitTestable(), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/');
   });
 
   testWidgets('primary destinations highlight and Back returns home',

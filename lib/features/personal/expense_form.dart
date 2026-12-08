@@ -48,7 +48,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+      appBar: const SpendlyAppBar(backFallback: '/activity'),
       body: SafeArea(
+          top: false,
           child: Form(
               key: form,
               child: SingleChildScrollView(
@@ -56,11 +58,6 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const BrandHeader(),
-                        Align(
-                            alignment: Alignment.centerLeft,
-                            child: BackButton(
-                                onPressed: () => backTo(context, '/activity'))),
                         Heading(row == null ? 'Add expense' : 'Edit expense',
                             'Record a purchase in seconds'),
                         const Text('Amount'),

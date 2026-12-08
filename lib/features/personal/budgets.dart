@@ -129,7 +129,9 @@ class _BudgetsState extends ConsumerState<Budgets> {
                             : 'Create monthly budget'))
                   ]);
             })
-      ], footer: FinanceNav(widget.selected));
+      ],
+          appBar: SpendlyAppBar(backFallback: widget.selected == 4 ? '/profile' : '/'),
+          footer: FinanceNav(widget.selected));
 }
 
 class BudgetCard extends StatelessWidget {

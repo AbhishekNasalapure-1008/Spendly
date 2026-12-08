@@ -123,27 +123,7 @@ class Home extends ConsumerWidget {
                   error: (_, __) => 'Open recurring expenses'))),
     ];
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        titleSpacing: 20,
-        title: const BrandHeader(),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        scrolledUnderElevation: 0,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              tooltip: 'Open Profile & Settings',
-              onPressed: () => context.push('/profile'),
-              icon: const CircleAvatar(
-                radius: 17,
-                backgroundColor: ink,
-                child: Icon(Icons.person_outline, size: 21, color: Colors.white),
-              ),
-            ),
-          ),
-        ],
-      ),
+      appBar: const SpendlyAppBar(),
       body: SafeArea(
         top: false,
         child: ListView(

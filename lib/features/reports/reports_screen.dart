@@ -93,9 +93,6 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
     final selection = (start: dayKey(start), end: dayKey(end), trip: trip);
     final result = ref.watch(reportProvider(selection));
     return PageBody([
-      Align(
-          alignment: Alignment.centerLeft,
-          child: BackButton(onPressed: () => backTo(context, '/'))),
       const Heading('Reports & insights', 'Understand where your money goes.'),
       ref.watch(tripList).when(
           loading: () => const LinearProgressIndicator(),
@@ -165,6 +162,7 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
                 ])
               ]))
     ],
+        appBar: const SpendlyAppBar(backFallback: '/'),
         footer: FinanceNav(widget.trip != null
             ? 3
             : widget.fromProfile

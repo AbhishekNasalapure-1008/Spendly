@@ -23,7 +23,7 @@ class Welcome extends StatelessWidget {
         const SizedBox(height: 12),
         const Text('No account required · Guest mode available',
             style: TextStyle(fontSize: 11, color: muted))
-      ]);
+      ], appBar: const SpendlyAppBar(showProfile: false));
 }
 
 class Setup extends ConsumerStatefulWidget {
@@ -110,5 +110,5 @@ class _SetupState extends ConsumerState<Setup> {
                       onPressed: saving ? null : save,
                       child: Text(saving ? 'Saving…' : 'Continue as guest'))
                 ]))
-      ]);
+      ], appBar: const SpendlyAppBar(showProfile: false, backFallback: '/'));
 }

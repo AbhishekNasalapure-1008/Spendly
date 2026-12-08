@@ -156,7 +156,9 @@ class Loans extends ConsumerWidget {
                           onPressed: () => edit(context, ref),
                           child: const Text('Record loan'))
                     ]))
-      ], footer: const FinanceNav(0));
+      ],
+          appBar: const SpendlyAppBar(backFallback: '/'),
+          footer: const FinanceNav(0));
 }
 
 class RepaymentHistory extends ConsumerWidget {
