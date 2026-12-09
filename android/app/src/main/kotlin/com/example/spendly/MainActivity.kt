@@ -6,10 +6,46 @@ import io.flutter.plugin.common.MethodChannel
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.provider.CalendarContract
+import android.os.Bundle
+import io.flutter.plugin.common.EventChannel
 
 class MainActivity: FlutterActivity() {
+    private var callbackSink: EventChannel.EventSink? = null
+    private var pendingCode: String? = null
+
+    // Consume VIEW data before Flutter or app_links can route or log the URI.
+    private fun consumeCallback(intent: Intent) {
+        val uri = intent.data ?: return
+        intent.data = null
+        if (intent.action != Intent.ACTION_VIEW || uri.scheme != "io.spendly.app" ||
+            uri.encodedAuthority != "login-callback" || uri.encodedPath != "/") return
+        val code = if (uri.fragment.isNullOrEmpty() && uri.queryParameterNames == setOf("code"))
+            uri.getQueryParameters("code").singleOrNull().orEmpty() else ""
+        val sink = callbackSink
+        if (sink == null) pendingCode = code else sink.success(code)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        consumeCallback(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        consumeCallback(intent)
+        super.onNewIntent(intent)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "spendly/auth_callback")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    callbackSink = events
+                    pendingCode?.let { events.success(it) }
+                    pendingCode = null
+                }
+                override fun onCancel(arguments: Any?) { callbackSink = null }
+            })
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "spendly/reports")
             .setMethodCallHandler { call, result ->
                 try {

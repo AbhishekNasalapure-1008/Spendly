@@ -36,28 +36,20 @@ class FakeAuth extends Fake implements GoTrueClient {
       String? captchaToken,
       OtpChannel channel = OtpChannel.sms}) async {
     expect(email, 'guest@example.test');
+    expect(emailRedirectTo, 'io.spendly.app://login-callback/');
     sends++;
     if (sendError != null) throw sendError!;
     await pending?.future;
   }
 
   @override
-  Future<AuthResponse> verifyOTP(
-      {String? email,
-      String? phone,
-      String? token,
-      required OtpType type,
-      String? redirectTo,
-      String? captchaToken,
-      String? tokenHash}) async {
-    expect(type, OtpType.email);
-    expect(email, 'guest@example.test');
-    if (token != '123456') {
-      throw const AuthException('expired', code: 'otp_expired');
+  Future<AuthSessionUrlResponse> exchangeCodeForSession(String authCode) async {
+    if (authCode != 'valid-test-code') {
+      throw const AuthException('expired');
     }
     currentSession = signedIn;
     events.add(AuthState(AuthChangeEvent.signedIn, currentSession));
-    return AuthResponse(session: currentSession);
+    return AuthSessionUrlResponse(session: signedIn, redirectType: null);
   }
 
   @override
@@ -84,11 +76,11 @@ void main() {
   });
 
   testWidgets(
-      'validates email, prevents duplicate sends and verifies an email code',
+      'validates email, prevents duplicate sends and handles the email-link session',
       (t) async {
     final auth = FakeAuth();
     await open(t, auth);
-    final send = find.text('Send verification code');
+    final send = find.text('Send sign-in link');
     await t.enterText(find.byType(TextField), 'invalid');
     await t.tap(send);
     await t.pump();
@@ -101,26 +93,24 @@ void main() {
     expect(
         t
             .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Send verification code'))
+                find.widgetWithText(FilledButton, 'Send sign-in link'))
             .onPressed,
         isNull);
     auth.pending!.complete();
     await t.pumpAndSettle();
     expect(auth.sends, 1);
-    final resend = find.widgetWithText(TextButton, 'Resend code');
+    final resend = find.widgetWithText(TextButton, 'Resend link');
     expect(t.widget<TextButton>(resend).onPressed, isNull);
     await t.pump(const Duration(minutes: 1));
     await t.ensureVisible(resend);
     await t.tap(resend);
     await t.pumpAndSettle();
     expect(auth.sends, 2);
-    final verify = find.text('Verify code');
-    await t.enterText(find.byType(TextField).last, '000000');
-    await t.tap(verify);
-    await t.pumpAndSettle();
-    expect(find.textContaining('Invalid or expired'), findsOneWidget);
-    await t.enterText(find.byType(TextField).last, '123456');
-    await t.tap(verify);
+    expect(find.textContaining('Check your email and open'), findsOneWidget);
+    expect(await exchangeEmailLink(auth, ''), invalidLink);
+    expect(await exchangeEmailLink(auth, 'used-test-code'), invalidLink);
+    expect(auth.currentSession, isNull);
+    expect(await exchangeEmailLink(auth, 'valid-test-code'), isNull);
     await t.pumpAndSettle();
     expect(find.text('Signed in'), findsOneWidget);
     await t.tap(find.text('Sign out on this device'));
@@ -133,7 +123,7 @@ void main() {
     final auth = FakeAuth()..sendError = StateError('offline');
     await open(t, auth);
     await t.enterText(find.byType(TextField), 'guest@example.test');
-    final send = find.widgetWithText(FilledButton, 'Send verification code');
+    final send = find.widgetWithText(FilledButton, 'Send sign-in link');
     await t.tap(send);
     await t.pumpAndSettle();
     expect(find.textContaining('Could not reach'), findsOneWidget);
@@ -153,6 +143,6 @@ void main() {
     expect(find.text('guest@example.test'), findsOneWidget);
     await auth.signOut();
     await t.pumpAndSettle();
-    expect(find.text('Send verification code'), findsOneWidget);
+    expect(find.text('Send sign-in link'), findsOneWidget);
   });
 }

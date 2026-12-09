@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,6 +9,25 @@ import '../../core/widgets.dart';
 import '../personal/layout.dart';
 
 final cloudAuth = Provider<GoTrueClient?>((_) => null);
+
+const emailCallback = 'io.spendly.app://login-callback/';
+const invalidLink =
+    'This link is invalid, expired, or already used. Request a fresh link on this device.';
+final linkError = StateProvider<String?>((_) => null);
+bool get supportsEmailLinks =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+Future<String?> exchangeEmailLink(GoTrueClient auth, Object? code) async {
+  if (code is! String || code.isEmpty) return invalidLink;
+  try {
+    await auth.exchangeCodeForSession(code);
+    return null;
+  } on AuthRetryableFetchException {
+    return 'Could not connect. Reconnect and open the email link again.';
+  } catch (_) {
+    return invalidLink;
+  }
+}
 
 class CloudAccount extends ConsumerStatefulWidget {
   const CloudAccount({super.key});
@@ -19,7 +38,6 @@ class CloudAccount extends ConsumerStatefulWidget {
 
 class _CloudAccountState extends ConsumerState<CloudAccount> {
   final email = TextEditingController();
-  final code = TextEditingController();
   late final auth = ref.read(cloudAuth);
   StreamSubscription<AuthState>? subscription;
   Timer? expiry;
@@ -37,7 +55,6 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
       if (state.event == AuthChangeEvent.signedOut ||
           state.event == AuthChangeEvent.signedIn) {
         sentTo = null;
-        code.clear();
         message = null;
       }
       setState(() {});
@@ -62,7 +79,6 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     expiry?.cancel();
     cooldown?.cancel();
     email.dispose();
-    code.dispose();
     super.dispose();
   }
 
@@ -89,8 +105,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
         message =
             'The project email service cannot deliver to this address. Contact the project administrator.';
       } else if (error.code == 'otp_expired') {
-        message =
-            'Invalid or expired code. Check your email or request a new code.';
+        message = 'This link has expired. Request a new sign-in link.';
       } else {
         message = 'Authentication failed. Check your connection and try again.';
       }
@@ -110,23 +125,13 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
       return;
     }
     run(() async {
-      await auth!.signInWithOtp(email: address);
+      ref.read(linkError.notifier).state = null;
+      await auth!.signInWithOtp(email: address, emailRedirectTo: emailCallback);
       if (!mounted) return;
       sentTo = address;
-      code.clear();
       waitToResend();
-      message = 'Check your email for the verification code.';
-    });
-  }
-
-  void verify() {
-    final token = code.text.trim();
-    if (!RegExp(r'^\d{6,10}$').hasMatch(token)) {
-      setState(() => message = 'Enter the numeric code from your email.');
-      return;
-    }
-    run(() async {
-      await auth!.verifyOTP(email: sentTo!, token: token, type: OtpType.email);
+      message =
+          'Check your email and open the sign-in link on this Android device.';
     });
   }
 
@@ -147,7 +152,9 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
                 ? null
                 : () => run(() => auth!.signOut(scope: SignOutScope.local)),
             child: const Text('Sign out on this device')),
-      ] else ...[
+      ] else if (!supportsEmailLinks)
+        const Text('Open SPENDLY on Android to sign in with an email link.')
+      else ...[
         TextField(
             controller: email,
             enabled: !busy && sentTo == null,
@@ -158,40 +165,25 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
         if (sentTo == null)
           FilledButton(
               onPressed: busy || waiting ? null : send,
-              child: const Text('Send verification code'))
+              child: const Text('Send sign-in link'))
         else ...[
-          TextField(
-              controller: code,
-              enabled: !busy,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(10)
-              ],
-              decoration:
-                  const InputDecoration(labelText: 'Verification code')),
-          FilledButton(
-              onPressed: busy ? null : verify,
-              child: const Text('Verify code')),
           TextButton(
               onPressed: busy || waiting ? null : send,
-              child: const Text('Resend code')),
+              child: const Text('Resend link')),
           TextButton(
               onPressed: busy
                   ? null
                   : () => setState(() {
                         sentTo = null;
-                        code.clear();
                         message = null;
                       }),
               child: const Text('Change email address')),
         ],
         if (waiting)
-          const Text('Sending another code is available after one minute.'),
+          const Text('Sending another link is available after one minute.'),
       ],
+      if (ref.watch(linkError) case final String error)
+        Semantics(liveRegion: true, child: Text(error)),
       if (busy) const LinearProgressIndicator(),
       if (message != null) Semantics(liveRegion: true, child: Text(message!)),
     ],

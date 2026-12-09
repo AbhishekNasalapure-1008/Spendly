@@ -14,10 +14,11 @@ import 'features/personal/expense_form.dart';
 import 'features/personal/budgets.dart';
 import 'features/personal/details.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show FlutterAuthClientOptions, GoTrueClient, Supabase;
+    show AuthFlowType, FlutterAuthClientOptions, GoTrueClient, Supabase;
 import 'features/guest/cloud_account.dart';
 import 'core/store.dart';
 import 'core/widgets.dart';
@@ -36,7 +37,8 @@ Future<void> main() async {
         url: url.trim(),
         publishableKey: key.trim(),
         debug: false,
-        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
+        authOptions: const FlutterAuthClientOptions(
+            authFlowType: AuthFlowType.pkce, detectSessionInUri: false),
       );
       auth = sdk.client.auth;
     } catch (_) {
@@ -116,11 +118,25 @@ class Spendly extends ConsumerStatefulWidget {
 class _SpendlyState extends ConsumerState<Spendly> {
   final messenger = GlobalKey<ScaffoldMessengerState>();
   Timer? midnight;
+  StreamSubscription<dynamic>? callbacks;
   late final AppLifecycleListener lifecycle;
   @override
   void initState() {
     super.initState();
     lifecycle = AppLifecycleListener(onResume: refreshDay);
+    final auth = ref.read(cloudAuth);
+    if (auth != null && supportsEmailLinks) {
+      callbacks = const EventChannel('spendly/auth_callback')
+          .receiveBroadcastStream()
+          .asyncMap((code) => exchangeEmailLink(auth, code))
+          .listen((error) {
+        if (!mounted) return;
+        ref.read(linkError.notifier).state = error;
+        router.go('/profile/account');
+      }, onError: (Object _) {
+        if (mounted) ref.read(linkError.notifier).state = invalidLink;
+      });
+    }
     scheduleMidnight();
   }
 
@@ -151,6 +167,7 @@ class _SpendlyState extends ConsumerState<Spendly> {
 
   @override
   void dispose() {
+    callbacks?.cancel();
     lifecycle.dispose();
     midnight?.cancel();
     super.dispose();
