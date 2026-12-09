@@ -22,8 +22,13 @@ class Profile extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     InfoCard('${data.name} · Guest profile',
-                        'Local-only data · No account connected',
+                        'Personal records on this device',
                         dark: true),
+                    ListTile(
+                        title: const Text('Cloud account'),
+                        subtitle: const Text('Optional email sign-in'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/profile/account')),
                     const Text('Preferences'),
                     const InfoCard('Currency', 'INR · Indian Rupee'),
                     ListTile(

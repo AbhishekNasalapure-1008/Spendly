@@ -16,14 +16,35 @@ import 'features/personal/details.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show FlutterAuthClientOptions, GoTrueClient, Supabase;
+import 'features/guest/cloud_account.dart';
 import 'core/store.dart';
 import 'core/widgets.dart';
 import 'features/guest/guest.dart';
 import 'features/home/home.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   GoRouter.optionURLReflectsImperativeAPIs = true;
-  runApp(const ProviderScope(child: Spendly()));
+  const url = String.fromEnvironment('SUPABASE_URL');
+  const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  GoTrueClient? auth;
+  if (url.trim().isNotEmpty && key.trim().isNotEmpty) {
+    try {
+      final sdk = await Supabase.initialize(
+        url: url.trim(),
+        publishableKey: key.trim(),
+        debug: false,
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
+      );
+      auth = sdk.client.auth;
+    } catch (_) {
+      debugPrint('Supabase initialization failed. Continuing with local SQLite.');
+    }
+  }
+  runApp(ProviderScope(overrides: [cloudAuth.overrideWithValue(auth)],
+      child: const Spendly()));
 }
 
 final router = GoRouter(
@@ -63,6 +84,7 @@ final router = GoRouter(
               ])
         ]),
         GoRoute(path: 'profile', builder: (_, __) => const Profile(), routes: [
+          GoRoute(path: 'account', builder: (_, __) => const CloudAccount()),
           GoRoute(
               path: 'budget', builder: (_, __) => const Budgets(selected: 4)),
           GoRoute(
