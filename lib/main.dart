@@ -3,6 +3,8 @@ import 'features/groups/settlement_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/guest/profile.dart';
 import 'features/groups/groups.dart';
+import 'features/groups/shared_trip_store.dart';
+import 'features/groups/shared_trips.dart';
 import 'features/personal/history.dart';
 import 'features/planning/loans.dart';
 import 'dart:async';
@@ -31,6 +33,7 @@ Future<void> main() async {
   const url = String.fromEnvironment('SUPABASE_URL');
   const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   GoTrueClient? auth;
+  SharedTripStore? shared;
   if (url.trim().isNotEmpty && key.trim().isNotEmpty) {
     try {
       final sdk = await Supabase.initialize(
@@ -41,12 +44,16 @@ Future<void> main() async {
             authFlowType: AuthFlowType.pkce, detectSessionInUri: false),
       );
       auth = sdk.client.auth;
+      shared = SharedTripStore(sdk.client);
     } catch (_) {
-      debugPrint('Supabase initialization failed. Continuing with local SQLite.');
+      debugPrint(
+          'Supabase initialization failed. Continuing with local SQLite.');
     }
   }
-  runApp(ProviderScope(overrides: [cloudAuth.overrideWithValue(auth)],
-      child: const Spendly()));
+  runApp(ProviderScope(overrides: [
+    cloudAuth.overrideWithValue(auth),
+    sharedTripStore.overrideWithValue(shared)
+  ], child: const Spendly()));
 }
 
 final router = GoRouter(
@@ -69,6 +76,15 @@ final router = GoRouter(
                 trip: int.tryParse(s.uri.queryParameters['trip'] ?? ''))),
         GoRoute(path: 'activity', builder: (_, __) => const History()),
         GoRoute(path: 'groups', builder: (_, __) => const Groups(), routes: [
+          GoRoute(
+              path: 'shared',
+              builder: (_, __) => const SharedTrips(),
+              routes: [
+                GoRoute(
+                    path: ':trip',
+                    builder: (_, s) =>
+                        SharedTrips(id: s.pathParameters['trip'])),
+              ]),
           GoRoute(
               path: ':id',
               builder: (_, s) =>

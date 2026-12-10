@@ -63,6 +63,11 @@ class _GroupsState extends ConsumerState<Groups> {
   @override
   Widget build(BuildContext context) => PageBody([
         const Heading('Group trips', 'Shared spending, clear settlements'),
+        ListTile(
+            title: const Text('My shared trips'),
+            subtitle: const Text('Cloud trips · Internet required'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/groups/shared')),
         ref.watch(tripList).when(
             loading: () => const LinearProgressIndicator(),
             error: (_, __) => Retry(() => ref.invalidate(tripList)),
@@ -81,7 +86,7 @@ class _GroupsState extends ConsumerState<Groups> {
                     Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Your groups'),
+                          const Text('Local trips'),
                           TextButton.icon(
                               onPressed: () => editTrip(context, ref),
                               icon: const Icon(Icons.add),

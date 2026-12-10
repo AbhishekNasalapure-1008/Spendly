@@ -37,6 +37,16 @@ The project uses Supabase's built-in email sender. Delivery is limited to author
 
 ## Reports and sharing
 
+### Shared trip membership (requires Supabase)
+
+Open **Groups → My shared trips** while signed in. Supply a display name on creation or joining. Your first membership establishes that name; your immutable Supabase user ID identifies you on the roster. The creator becomes treasurer. From trip details the treasurer can edit the name and description, generate a seven-day invitation, copy it, or share it through the Android share sheet. A recipient opens **My shared trips → Join shared trip** and pastes the code. Refresh to see the current membership. Revocation stops future joins using that invitation; it retains existing memberships.
+
+Invitations are reusable bearer codes for a group, with no HTTPS landing page. Share them privately. The code is shown on issue and cannot be recovered from the trip list. Local trips, contributions, expenses, approvals, and settlements stay in SQLite. Only shared trip metadata, cloud display names, and memberships use the cloud.
+
+**Database deployment** requires owner approval. Review [the migration](supabase/migrations/202612090001_shared_trips.sql). After approval, open the intended Supabase project → **SQL Editor → New query**, paste the entire migration including its transaction, and run it once. It creates new tables and does not import SQLite records. If an object name already exists, the transaction fails; inspect the conflict before retrying. Keep the private helper schema outside the Data API's exposed schemas. Run [the transactional role tests](supabase/tests/shared_trips.sql) only on a disposable migrated test database with Supabase Auth roles and functions.
+
+### Financial reports
+
 Open **Reports & insights** from Home, **Export your data** from Profile, or **Trip report** from Trip Details. Personal reports support the current month, previous month, last six months and a custom inclusive date range. A partial month's budget comparison uses spending inside the selection and the full configured monthly limit. Loans show today's outstanding principal and schedules show the next active charge. Only posted expense rows count toward spending.
 
 Trip reports cover the whole trip, including removed members' historical shares. Positive member balances are receivable and negative balances are payable. The available pool already deducts approved pool spending and recorded refunds. Suggested payments are outstanding transfers. Only confirmed transfers appear in payment and refund history.
