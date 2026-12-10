@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../core/widgets.dart';
 import '../personal/layout.dart';
 import 'shared_trip_store.dart';
+import 'shared_finance.dart';
 
 class SharedTrips extends ConsumerWidget {
   const SharedTrips({super.key, this.id});
@@ -212,6 +213,11 @@ class _TripContentState extends State<_TripContent> {
     return [
       InfoCard(trip['name'], trip['description'], dark: true),
       Text(keeper == widget.uid ? 'Your role: Treasurer' : 'Your role: Member'),
+      ExpansionTile(title: const Text('Shared trip dashboard'), children: [
+        Builder(
+            builder: (_) =>
+                SharedFinance(store: widget.store, trip: trip, uid: widget.uid))
+      ]),
       for (final m in members(trip))
         ListTile(
             title: Text(memberName(m)),

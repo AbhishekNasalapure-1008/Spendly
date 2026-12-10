@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -59,5 +61,44 @@ class SharedTripStore {
       await client.rpc<String>('issue_trip_invite', params: {'p_trip': id});
   Future<void> revoke(String id) async {
     await client.rpc('revoke_trip_invite', params: {'p_invite': id});
+  }
+
+  Future<CloudRow> financeSnapshot(String trip) =>
+      client.rpc<CloudRow>('shared_finance_snapshot', params: {'p_trip': trip});
+  Future<dynamic> financeAction(String name, CloudRow params) =>
+      client.rpc(name, params: params);
+  Future<Uint8List> receiptBytes(String path) =>
+      client.storage.from('shared-trip-receipts').download(path);
+  Future<void> attachReceipt(String path, Uint8List bytes, String type) async {
+    await client.storage
+        .from('shared-trip-receipts')
+        .uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+  }
+
+  Stream<void> financeChanges(String trip, String uid) {
+    final channel = client.channel('finance-$trip-$uid');
+    late final StreamController<void> events;
+    events = StreamController<void>(onListen: () {
+      channel
+          .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'shared_activity',
+              filter: PostgresChangeFilter(
+                  type: PostgresChangeFilterType.eq,
+                  column: 'trip_id',
+                  value: trip),
+              callback: (_) => events.add(null))
+          .subscribe((status, _) {
+        if (status == RealtimeSubscribeStatus.subscribed) events.add(null);
+        if (status == RealtimeSubscribeStatus.channelError ||
+            status == RealtimeSubscribeStatus.timedOut) {
+          events.addError(StateError('Live updates unavailable'));
+        }
+      });
+    }, onCancel: () async {
+      await client.removeChannel(channel);
+    });
+    return events.stream;
   }
 }
