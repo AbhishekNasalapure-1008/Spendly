@@ -462,10 +462,11 @@ class _FinanceEntryState extends State<_FinanceEntry> {
     try {
       await widget.save(values);
       if (mounted) Navigator.pop(context);
-    } catch (_) {
+    } catch (e, stackTrace) {
+      debugPrint('Shared finance save failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
-        setState(() => error =
-            'Unable to save. Check the connection and trip balance before retrying.');
+        setState(() => error = 'Unable to save: $e');
       }
     } finally {
       if (mounted) setState(() => saving = false);

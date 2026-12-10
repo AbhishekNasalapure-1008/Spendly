@@ -1,0 +1,11 @@
+# SPENDLY Android emulator pilot
+
+Use a fresh emulator per persona, with synthetic names and transactions only. Record the Android API, font scale, observed amounts, failing step and screenshot for each finding. When a control or recipient is unavailable, mark the step blocked. A chooser opening and a recipient reading the file are separate checks.
+
+**Anna — guest onboarding and persistence.** Start as QA Student, rename the profile QA Guest, set a monthly budget of INR 100.00, then enter INR 17.45 for Lunch. Edit it to INR 20.01. Verify the dashboard, budget and personal report agree. Navigate Home, Activity, Groups and Profile and use Android Back. Force-stop and relaunch the same installed package without clearing storage. Verify the name and expense persist. Delete only this test expense and verify spending returns to zero.
+
+**Malik — trip settlement.** Start as QA A and create a trip with QA B. A contributes INR 100.50. Submit an INR 25.25 expense from the pool, split equally in member order A then B. Pending spending is zero. Approve as the local treasurer. Verify shares of INR 12.63 and 12.62, a pool refund of 75.25 to A and a peer debt of 12.62 from B to A. Cancel one confirmation and verify history is unchanged. Record both transfers once. Reopen the app and verify zero balances, zero available cash and both history entries. Compare the trip report to those amounts.
+
+**Grace — reports and accessibility.** At 200% font size, enter INR 17.45 for QA Lunch with a private note containing QA-OMIT. Navigate to Reports, change month and switch back. Check text clipping, horizontal overflow, scrolling, focus order, accessible control labels and access to export buttons. Open PDF and CSV sharing in turn. Use an offline local recipient if available. Verify title, total and the absence of QA-OMIT. Cancel the chooser and use Back. Relaunch and repeat the total check. Record actual screen-reader results separately from accessibility-tree inspection.
+
+Use Android package relaunch or force-stop on the disposable emulator only. Keep sample exports inside the test environment. Do not select a network recipient, attach accounts, publish results or send files to other people.

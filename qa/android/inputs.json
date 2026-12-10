@@ -1,0 +1,13 @@
+{
+  "app_dir": ".",
+  "app_id": "com.example.spendly",
+  "android_personas": "anna,malik,grace",
+  "ios_personas": "none",
+  "web_personas": "none",
+  "framework": "flutter",
+  "android_build": "echo 'a232e99454532c8d7415c2bc19934b97bff647bf0df285a9a91fb70550a958eb  input/spendly.apk' | sha256sum -c -",
+  "apk_path": "input/spendly.apk",
+  "brief": "qa/android/agent-brief.md",
+  "model": "haiku",
+  "record_video": false
+}

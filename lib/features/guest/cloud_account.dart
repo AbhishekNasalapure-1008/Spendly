@@ -13,12 +13,15 @@ final cloudAuth = Provider<GoTrueClient?>((_) => null);
 const emailCallback = 'io.spendly.app://login-callback/';
 const invalidLink =
     'This link is invalid, expired, or already used. Request a fresh link on this device.';
+
 final linkError = StateProvider<String?>((_) => null);
+
 bool get supportsEmailLinks =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 Future<String?> exchangeEmailLink(GoTrueClient auth, Object? code) async {
   if (code is! String || code.isEmpty) return invalidLink;
+
   try {
     await auth.exchangeCodeForSession(code);
     return null;
@@ -38,10 +41,13 @@ class CloudAccount extends ConsumerStatefulWidget {
 
 class _CloudAccountState extends ConsumerState<CloudAccount> {
   final email = TextEditingController();
+
   late final auth = ref.read(cloudAuth);
+
   StreamSubscription<AuthState>? subscription;
   Timer? expiry;
   Timer? cooldown;
+
   String? sentTo;
   String? message;
   bool busy = false;
@@ -49,28 +55,48 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
   @override
   void initState() {
     super.initState();
+
     watchExpiry();
-    subscription = auth?.onAuthStateChange.listen((state) {
-      watchExpiry();
-      if (state.event == AuthChangeEvent.signedOut ||
-          state.event == AuthChangeEvent.signedIn) {
-        sentTo = null;
-        message = null;
-      }
-      setState(() {});
-    }, onError: (Object _) {
-      setState(() => message =
-          'Could not refresh the cloud session. Check your connection.');
-    });
+
+    subscription = auth?.onAuthStateChange.listen(
+      (state) {
+        if (!mounted) return;
+
+        watchExpiry();
+
+        if (state.event == AuthChangeEvent.signedOut ||
+            state.event == AuthChangeEvent.signedIn) {
+          sentTo = null;
+          message = null;
+        }
+
+        setState(() {});
+      },
+      onError: (Object _) {
+        if (!mounted) return;
+
+        setState(() {
+          message =
+              'Could not refresh the cloud session. Check your connection.';
+        });
+      },
+    );
   }
 
   void watchExpiry() {
     expiry?.cancel();
+
     final end = auth?.currentSession?.expiresAt;
     if (end == null) return;
+
     final left = DateTime.fromMillisecondsSinceEpoch(end * 1000)
         .difference(DateTime.now());
-    if (left > Duration.zero) expiry = Timer(left, () => setState(() {}));
+
+    if (left > Duration.zero) {
+      expiry = Timer(left, () {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
@@ -79,24 +105,34 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     expiry?.cancel();
     cooldown?.cancel();
     email.dispose();
+
     super.dispose();
   }
 
   void waitToResend() {
     cooldown?.cancel();
-    cooldown = Timer(const Duration(minutes: 1), () => setState(() {}));
+
+    cooldown = Timer(
+      const Duration(minutes: 1),
+      () {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
+
     setState(() {
       busy = true;
       message = null;
     });
+
     try {
       await action();
     } on AuthException catch (error) {
       if (!mounted) return;
+
       if (error.statusCode == '429') {
         waitToResend();
         message =
@@ -114,22 +150,53 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
         message = 'Could not reach the cloud service. Please try again.';
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
   }
 
+  // GOOGLE SIGN-IN
+  Future<void> signInWithGoogle() async {
+    if (auth == null) return;
+
+    await run(() async {
+      final launched = await auth!.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: emailCallback,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && mounted) {
+        message = 'Could not open Google Sign-In. Please try again.';
+      }
+    });
+  }
+
+  // EMAIL LINK SIGN-IN
   void send() {
     final address = email.text.trim();
+
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address)) {
-      setState(() => message = 'Enter a valid email address.');
+      setState(() {
+        message = 'Enter a valid email address.';
+      });
       return;
     }
+
     run(() async {
       ref.read(linkError.notifier).state = null;
-      await auth!.signInWithOtp(email: address, emailRedirectTo: emailCallback);
+
+      await auth!.signInWithOtp(
+        email: address,
+        emailRedirectTo: emailCallback,
+      );
+
       if (!mounted) return;
+
       sentTo = address;
       waitToResend();
+
       message =
           'Check your email and open the sign-in link on this Android device.';
     });
@@ -138,57 +205,106 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
   @override
   Widget build(BuildContext context) {
     final session = auth?.currentSession;
+
     final user = session != null && !session.isExpired ? session.user : null;
+
     final waiting = cooldown?.isActive ?? false;
-    return PageBody([
-      const Heading('Cloud account', 'Personal finances stay on this device.'),
-      if (auth == null)
-        const Text(
-            'Cloud sign-in is unavailable in this build. Guest mode is ready to use.')
-      else if (user != null) ...[
-        InfoCard('Signed in', user.email ?? user.id),
-        FilledButton(
+
+    return PageBody(
+      [
+        const Heading(
+          'Cloud account',
+          'Personal finances stay on this device.',
+        ),
+        if (auth == null)
+          const Text(
+            'Cloud sign-in is unavailable in this build. '
+            'Guest mode is ready to use.',
+          )
+        else if (user != null) ...[
+          InfoCard(
+            'Signed in',
+            user.email ?? user.id,
+          ),
+          FilledButton(
             onPressed: busy
                 ? null
-                : () => run(() => auth!.signOut(scope: SignOutScope.local)),
-            child: const Text('Sign out on this device')),
-      ] else if (!supportsEmailLinks)
-        const Text('Open SPENDLY on Android to sign in with an email link.')
-      else ...[
-        TextField(
-            controller: email,
-            enabled: !busy && sentTo == null,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            decoration: const InputDecoration(labelText: 'Email address')),
-        const SizedBox(height: 12),
-        if (sentTo == null)
-          FilledButton(
-              onPressed: busy || waiting ? null : send,
-              child: const Text('Send sign-in link'))
-        else ...[
-          TextButton(
-              onPressed: busy || waiting ? null : send,
-              child: const Text('Resend link')),
-          TextButton(
-              onPressed: busy
-                  ? null
-                  : () => setState(() {
-                        sentTo = null;
-                        message = null;
-                      }),
-              child: const Text('Change email address')),
+                : () => run(
+                      () => auth!.signOut(
+                        scope: SignOutScope.local,
+                      ),
+                    ),
+            child: const Text('Sign out on this device'),
+          ),
+        ] else ...[
+          // GOOGLE LOGIN BUTTON
+          OutlinedButton.icon(
+            onPressed: busy ? null : signInWithGoogle,
+            icon: const Icon(Icons.login),
+            label: const Text('Continue with Google'),
+          ),
+
+          const SizedBox(height: 16),
+
+          if (supportsEmailLinks) ...[
+            const Text('Or sign in with email'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: email,
+              enabled: !busy && sentTo == null,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Email address',
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (sentTo == null)
+              FilledButton(
+                onPressed: busy || waiting ? null : send,
+                child: const Text('Send sign-in link'),
+              )
+            else ...[
+              TextButton(
+                onPressed: busy || waiting ? null : send,
+                child: const Text('Resend link'),
+              ),
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                          sentTo = null;
+                          message = null;
+                        }),
+                child: const Text('Change email address'),
+              ),
+            ],
+            if (waiting)
+              const Text(
+                'Sending another link is available after one minute.',
+              ),
+          ] else
+            const Text(
+              'Email-link sign-in is available on Android.',
+            ),
         ],
-        if (waiting)
-          const Text('Sending another link is available after one minute.'),
+        if (ref.watch(linkError) case final String error)
+          Semantics(
+            liveRegion: true,
+            child: Text(error),
+          ),
+        if (busy) const LinearProgressIndicator(),
+        if (message != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(message!),
+          ),
       ],
-      if (ref.watch(linkError) case final String error)
-        Semantics(liveRegion: true, child: Text(error)),
-      if (busy) const LinearProgressIndicator(),
-      if (message != null) Semantics(liveRegion: true, child: Text(message!)),
-    ],
-        appBar:
-            const SpendlyAppBar(backFallback: '/profile', showProfile: false),
-        footer: const FinanceNav(4));
+      appBar: const SpendlyAppBar(
+        backFallback: '/profile',
+        showProfile: false,
+      ),
+      footer: const FinanceNav(4),
+    );
   }
 }
