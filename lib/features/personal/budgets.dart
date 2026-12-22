@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I compare the student’s monthly limits with expenses in the same month."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/schema.dart';
@@ -7,6 +9,7 @@ import 'ledger.dart';
 import 'layout.dart';
 
 typedef BudgetData = ({Map<String, int> limits, Map<String, int> spent});
+// Load the selected month’s limits and spending grouped by category.
 final budgetProvider =
     FutureProvider.autoDispose.family<BudgetData, DateTime>((ref, month) async {
   ref.watch(changes);
@@ -20,21 +23,27 @@ final budgetProvider =
           month.millisecondsSinceEpoch,
           DateTime(month.year, month.month + 1).millisecondsSinceEpoch
         ]);
+    // Convert category rows into a lookup so each card can find its amount by name.
     Map<String, int> amounts(List<RowData> rows) =>
         {for (final r in rows) r['category'] as String: r['amount'] as int};
     return (limits: amounts(limits), spent: amounts(sums));
   });
 });
 
+// The selected month can change without leaving this screen.
 class Budgets extends ConsumerStatefulWidget {
   const Budgets({super.key, this.selected = 0});
   final int selected;
+  // Create the State that remembers which month is visible.
   @override
   ConsumerState<Budgets> createState() => _BudgetsState();
 }
 
+// Keep the month selection and coordinate budget edits.
 class _BudgetsState extends ConsumerState<Budgets> {
   late DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  // Prefill the existing limit, validate the new rupee amount and save it through
+  // Ledger.limit.
   Future<void> edit(String category, int? initial) async {
     var value = initial == null ? '' : decimalAmount(initial);
     final form = GlobalKey<FormState>();
@@ -81,6 +90,7 @@ class _BudgetsState extends ConsumerState<Budgets> {
     }
   }
 
+  // Display month controls followed by overall and category spending.
   @override
   Widget build(BuildContext context) => PageBody([
         const Heading('Budgets', 'Spend mindfully, every month.'),
@@ -134,6 +144,7 @@ class _BudgetsState extends ConsumerState<Budgets> {
           footer: FinanceNav(widget.selected));
 }
 
+// One card compares the amount spent against a single budget limit.
 class BudgetCard extends StatelessWidget {
   const BudgetCard(
       {super.key,
@@ -147,6 +158,7 @@ class BudgetCard extends StatelessWidget {
   final int? limit;
   final VoidCallback? onEdit;
   final bool dark;
+  // Show progress and remaining money. Spending Rs. 600 of Rs. 1,000 leaves Rs. 400.
   @override
   Widget build(BuildContext context) {
     final cap = limit;

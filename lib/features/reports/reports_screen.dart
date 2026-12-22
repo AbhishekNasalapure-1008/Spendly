@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I select a reporting period or local trip here and use the same figures for charts and
+// exports."
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +14,7 @@ import 'report.dart';
 import 'report_export.dart';
 
 typedef ReportSelection = ({int start, int end, int? trip});
+// Use the selection to load either a personal report or a local trip report.
 final reportProvider = FutureProvider.autoDispose
     .family<FinanceReport, ReportSelection>((ref, query) async {
   ref.watch(changes);
@@ -21,14 +25,17 @@ final reportProvider = FutureProvider.autoDispose
       : book.group(query.trip!);
 });
 
+// This screen accepts an optional trip and remembers how it was opened.
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key, this.trip, this.fromProfile = false});
   final bool fromProfile;
   final int? trip;
+  // Create the State that tracks the reporting period and export progress.
   @override
   ConsumerState<ReportsScreen> createState() => _ReportsState();
 }
 
+// Keep the selection and export controls available across rebuilds.
 class _ReportsState extends ConsumerState<ReportsScreen> {
   late final now = DateTime.now();
   late DateTime start = DateTime(now.year, now.month),
@@ -37,6 +44,7 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
   bool exporting = false;
   String range = 'This month';
 
+  // Apply a preset period or ask the user to choose a custom range.
   Future<void> selectRange(String? value) async {
     if (value == null) return;
     if (value == 'Custom range') {
@@ -62,6 +70,7 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
     });
   }
 
+  // Send the loaded report to export or sharing and report any failure to the student.
   Future<void> deliver(FinanceReport report, String format) async {
     setState(() => exporting = true);
     try {
@@ -88,6 +97,7 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
     }
   }
 
+  // Display selection controls and handle the loading, error and report states.
   @override
   Widget build(BuildContext context) {
     final selection = (start: dayKey(start), end: dayKey(end), trip: trip);
@@ -170,6 +180,7 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
                 : 0));
   }
 
+  // Turn a personal report into summary cards and spending comparisons.
   List<Widget> personal(FinanceReport r) {
     final total = r.section('Summary').single.amount,
         ranked = r.section('Categories').toList();
@@ -214,6 +225,7 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
     ];
   }
 
+  // Present the local trip report and expandable financial details.
   List<Widget> group(FinanceReport r) => [
         InfoCard(r.subject, r.period, dark: true),
         for (final l in r.section('Trip overview'))
@@ -238,11 +250,13 @@ class _ReportsState extends ConsumerState<ReportsScreen> {
       ];
 }
 
+// Compare labelled report amounts using horizontal bars.
 class _Chart extends StatelessWidget {
   const _Chart(this.title, this.rows, {this.scale});
   final String title;
   final List<ReportLine> rows;
   final int? scale;
+  // Scale the bars against a common reference so their lengths can be compared.
   @override
   Widget build(BuildContext context) {
     final max =

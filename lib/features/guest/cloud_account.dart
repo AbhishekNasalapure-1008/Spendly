@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "Sign-in tells us who the user is. The database separately decides what that user may do
+// in each trip."
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,17 +11,22 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets.dart';
 import '../personal/layout.dart';
 
+// main supplies the Auth client when Supabase is available.
 final cloudAuth = Provider<GoTrueClient?>((_) => null);
 
 const emailCallback = 'io.spendly.app://login-callback/';
 const invalidLink =
     'This link is invalid, expired, or already used. Request a fresh link on this device.';
 
+// Carry a callback error from the app listener to the account screen.
 final linkError = StateProvider<String?>((_) => null);
 
+// Check whether this platform supports the configured email callback flow.
 bool get supportsEmailLinks =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+// Exchange the callback code for a Supabase session and return a safe error message on
+// failure.
 Future<String?> exchangeEmailLink(GoTrueClient auth, Object? code) async {
   if (code is! String || code.isEmpty) return invalidLink;
 
@@ -32,13 +40,16 @@ Future<String?> exchangeEmailLink(GoTrueClient auth, Object? code) async {
   }
 }
 
+// This screen handles optional cloud sign-in and sign-out.
 class CloudAccount extends ConsumerStatefulWidget {
   const CloudAccount({super.key});
 
+  // Create the State that watches the session for this screen.
   @override
   ConsumerState<CloudAccount> createState() => _CloudAccountState();
 }
 
+// Keep track of email input, pending requests and session timers.
 class _CloudAccountState extends ConsumerState<CloudAccount> {
   final email = TextEditingController();
 
@@ -52,6 +63,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
   String? message;
   bool busy = false;
 
+  // Subscribe to authentication changes so a completed sign-in updates the screen.
   @override
   void initState() {
     super.initState();
@@ -83,6 +95,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     );
   }
 
+  // Schedule a check for when the current session expires.
   void watchExpiry() {
     expiry?.cancel();
 
@@ -99,6 +112,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     }
   }
 
+  // Stop auth listeners and timers and release the input controller.
   @override
   void dispose() {
     subscription?.cancel();
@@ -109,6 +123,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     super.dispose();
   }
 
+  // Start the countdown that spaces out requests for another email.
   void waitToResend() {
     cooldown?.cancel();
 
@@ -120,6 +135,8 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     );
   }
 
+  // Run one account action at a time and translate failures into feedback the student can
+  // use.
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
 
@@ -157,6 +174,8 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
   }
 
   // GOOGLE SIGN-IN
+  // Start Google OAuth through Supabase. The callback completes sign-in after account
+  // selection.
   Future<void> signInWithGoogle() async {
     if (auth == null) return;
 
@@ -174,6 +193,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
   }
 
   // EMAIL LINK SIGN-IN
+  // Validate the email address and request a sign-in link using the app callback.
   void send() {
     final address = email.text.trim();
 
@@ -202,6 +222,7 @@ class _CloudAccountState extends ConsumerState<CloudAccount> {
     });
   }
 
+  // Show account controls for the current session or offer the available sign-in methods.
   @override
   Widget build(BuildContext context) {
     final session = auth?.currentSession;

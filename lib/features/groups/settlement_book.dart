@@ -1,17 +1,24 @@
+// FACULTY EXPLANATION:
+// "I compare what each member funded with their share of approved costs to find who owes
+// whom."
 import 'package:sqflite/sqflite.dart';
 import 'dart:math';
 import '../personal/ledger.dart';
 
 // ─── Split helpers ────────────────────────────────────────────────────────────
 
+// Recover the participant order used when the expense was saved.
 /// Parse participant ids from the stored comma-separated string.
 List<int> parseParticipants(String s) =>
     s.isEmpty ? [] : s.split(',').map(int.parse).toList();
 
+// Recover numeric allocations in the same order as the participant IDs.
 /// Parse split_data: list of raw integers (paise for Fixed, percent*100 for Percent).
 List<int> parseSplitData(String s) =>
     s.isEmpty ? [] : s.split(',').map(int.parse).toList();
 
+// Return each member’s share in paise. For an equal split of 101 paise, two students owe
+// 51 and 50.
 /// Compute per-participant paise shares for a single expense.
 /// Returns a map from member id → paise owed.
 Map<int, int> computeShares(
@@ -66,6 +73,7 @@ Map<int, int> computeShares(
   }
 }
 
+// Check a saved allocation and return an explanation if it cannot be used.
 String? allocationError(RowData expense) {
   try {
     computeShares(
@@ -79,6 +87,7 @@ String? allocationError(RowData expense) {
   }
 }
 
+// Check that the entered fixed amounts account for the full bill.
 /// Validate a Fixed split: values must sum to amount.
 String? validateFixed(int amount, List<int> values) {
   if (values.isEmpty) return 'Enter split amounts.';
@@ -90,6 +99,7 @@ String? validateFixed(int amount, List<int> values) {
   return null;
 }
 
+// Check shares in hundredths of a percent. A complete split totals 10,000 units.
 /// Validate a Percent split: values (percent*100) must sum to 10000.
 String? validatePercent(List<int> values) {
   if (values.isEmpty) return 'Enter percentages.';
@@ -101,11 +111,13 @@ String? validatePercent(List<int> values) {
   return null;
 }
 
+// Format the transfer amount for settlement messages.
 String _fmt(int paise) =>
     '₹${paise ~/ 100}.${(paise % 100).toString().padLeft(2, '0')}';
 
 // ─── Balance calculation ───────────────────────────────────────────────────────
 
+// Group one member’s contributions, out-of-pocket payments, shares and transfers.
 class MemberBalance {
   const MemberBalance({
     required this.id,
@@ -133,14 +145,18 @@ class MemberBalance {
   /// Settlements already recorded (net: paid - received).
   final int settled;
 
+  // Before transfers, a positive amount means the member funded more than their share.
   /// Net balance before settlements:
   ///   contributed + paidPersonal - fairShare
   int get rawBalance => contributed + paidPersonal - fairShare;
 
+  // Outgoing payments reduce debt and incoming payments reduce the amount still owed to
+  // us.
   /// Net balance after recorded settlements.
   int get netBalance => rawBalance + settled;
 }
 
+// Collect balances, available pool cash, proposed transfers and history for one trip.
 /// Full settlement state for a trip.
 class SettlementState {
   const SettlementState({
@@ -163,6 +179,7 @@ class SettlementState {
   final int poolBalance;
 }
 
+// Describe a possible transfer without changing the ledger.
 class SettlementSuggestion {
   const SettlementSuggestion(
       {required this.fromId,
@@ -179,15 +196,19 @@ class SettlementSuggestion {
 
 // ─── Database layer ────────────────────────────────────────────────────────────
 
+// This service calculates and records local settlements in SQLite.
 class SettlementBook {
   SettlementBook(this.db);
   final Database db;
 
   // ── Read ──────────────────────────────────────────────────────────────────
 
+  // Open a consistent read for the requested trip.
   Future<SettlementState> read(int tripId) =>
       db.transaction((tx) => readInTransaction(tx, tripId));
 
+  // Use the caller’s transaction so balances and reports see the same approved expenses
+  // and payments.
   Future<SettlementState> readInTransaction(Transaction tx, int tripId) async {
     // All members (including removed — preserved for history).
     final members = await tx.rawQuery(
@@ -300,6 +321,8 @@ class SettlementBook {
 
   // ── Write ─────────────────────────────────────────────────────────────────
 
+  // Check the request key and current balances before writing a payment and its activity
+  // entry.
   /// Record a settlement payment from [payer] to [payee] for [amount] paise.
   Future<void> settle(
           int tripId, int payer, int payee, int amount, int day, String notes,
@@ -386,6 +409,8 @@ class SettlementBook {
         });
       });
 
+  // Allow the treasurer to correct eligible allocations and preserve the change in
+  // history.
   /// Correct pending allocations or repair an invalid legacy allocation.
   Future<void> updateSplit(
           int tripId, int expenseId, String splitType, String splitData) =>
@@ -424,6 +449,7 @@ class SettlementBook {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
+  // Look up the member within this trip before recording a transfer.
   Future<RowData> _member(Transaction tx, int trip, int id) async {
     final rows = await tx
         .query('members', where: 'trip=? AND id=?', whereArgs: [trip, id]);
@@ -431,6 +457,8 @@ class SettlementBook {
     return rows.single;
   }
 
+  // Match debtors with creditors, including unused pool cash. Each transfer covers the
+  // smaller remaining amount.
   static List<SettlementSuggestion> _suggest(
       List<MemberBalance> balances, int poolBalance) {
     // Work on remaining net balances.
@@ -483,6 +511,7 @@ class SettlementBook {
   }
 }
 
+// Track a temporary remaining amount while building suggestions.
 class _Bal {
   _Bal(this.id, this.name, this.amount);
   final int id;
@@ -490,6 +519,7 @@ class _Bal {
   int amount;
 }
 
+// Generate a request key so retrying one payment can be recognized.
 String newPaymentKey() {
   final random = Random.secure();
   return List.generate(

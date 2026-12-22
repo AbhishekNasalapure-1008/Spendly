@@ -1,8 +1,11 @@
+// FACULTY EXPLANATION:
+// "I reuse the same amount, date and choice controls across planning forms."
 import 'package:flutter/material.dart';
 import '../../core/store.dart';
 import '../personal/ledger.dart';
 import 'loan_book.dart';
 
+// The caller provides the fields and the action to run when they are valid.
 class PlanningForm extends StatefulWidget {
   const PlanningForm(
       {super.key,
@@ -12,14 +15,18 @@ class PlanningForm extends StatefulWidget {
   final String title;
   final List<Widget> fields;
   final Future<void> Function() save;
+  // Create the State that tracks validation and submission.
   @override
   State<PlanningForm> createState() => _PlanningFormState();
 }
 
+// Keep the form key and busy flag across rebuilds.
 class _PlanningFormState extends State<PlanningForm> {
   final form = GlobalKey<FormState>();
   bool busy = false;
   String? error;
+  // Validate the form, wait for the supplied save action and handle failures in the
+  // dialog.
   Future<void> submit() async {
     if (busy || !form.currentState!.validate()) return;
     setState(() => busy = true);
@@ -36,6 +43,7 @@ class _PlanningFormState extends State<PlanningForm> {
     }
   }
 
+  // Arrange the supplied fields with actions for submitting or leaving the form.
   @override
   Widget build(BuildContext context) => PopScope(
       canPop: !busy,
@@ -63,6 +71,7 @@ class _PlanningFormState extends State<PlanningForm> {
           ]));
 }
 
+// Build a rupee input that checks the entered amount before submission.
 Widget moneyField(int? initial, ValueChanged<int> change) => TextFormField(
     initialValue: initial == null ? '' : decimalAmount(initial),
     decoration: const InputDecoration(labelText: 'Amount in rupees'),
@@ -71,6 +80,7 @@ Widget moneyField(int? initial, ValueChanged<int> change) => TextFormField(
         ? null
         : 'Enter a positive amount, up to two decimal places.',
     onChanged: (v) => change(parsePaise(v) ?? 0));
+// Show the available options and send the selection back to the caller.
 Widget choice(String label, String value, List<String> options,
         ValueChanged<String> change) =>
     DropdownButtonFormField<String>(
@@ -83,8 +93,10 @@ Widget choice(String label, String value, List<String> options,
         onChanged: (v) {
           if (v != null) change(v);
         });
+// Convert a stored calendar day into text for a form.
 String displayDay(BuildContext context, int day) =>
     MaterialLocalizations.of(context).formatShortDate(fromDay(day));
+// Open a date picker and pass the selected day back to the form.
 Widget dayField(String label, int initial, ValueChanged<int> change) =>
     FormField<int>(
         initialValue: initial,

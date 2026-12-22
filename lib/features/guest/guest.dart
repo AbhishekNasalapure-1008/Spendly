@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I let a student start tracking expenses with a local profile before signing into any
+// cloud service."
 import '../../core/schema.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +8,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/store.dart';
 import '../../core/widgets.dart';
 
+// Introduce the app to a student whose device has no saved profile.
 class Welcome extends StatelessWidget {
   const Welcome({super.key});
+  // Show the feature summary and a button leading to setup.
   @override
   Widget build(BuildContext context) => PageBody([
         const Heading('Welcome to spendly', 'Your money, made simple.'),
@@ -26,17 +31,21 @@ class Welcome extends StatelessWidget {
       ], appBar: const SpendlyAppBar(showProfile: false));
 }
 
+// The setup screen needs mutable state for the first profile form.
 class Setup extends ConsumerStatefulWidget {
   const Setup({super.key});
+  // Create the State that holds the form while the student types.
   @override
   ConsumerState<Setup> createState() => _SetupState();
 }
 
+// Keep the name, opening budget and save progress across rebuilds.
 class _SetupState extends ConsumerState<Setup> {
   final form = GlobalKey<FormState>();
   final name = TextEditingController();
   final budget = TextEditingController(text: '20000');
   bool saving = false;
+  // Release the name and budget controllers when setup ends.
   @override
   void dispose() {
     name.dispose();
@@ -44,6 +53,7 @@ class _SetupState extends ConsumerState<Setup> {
     super.dispose();
   }
 
+  // Validate the form, save the profile and budget together in SQLite, then refresh Home.
   Future<void> save() async {
     if (saving || !form.currentState!.validate()) return;
     setState(() => saving = true);
@@ -74,6 +84,7 @@ class _SetupState extends ConsumerState<Setup> {
     }
   }
 
+  // Show the name and budget fields and prevent repeated saves while a write is running.
   @override
   Widget build(BuildContext context) => PageBody([
         const Heading('Set up your profile', 'A few details to get started.'),

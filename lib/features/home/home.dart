@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I combine the monthly dashboard with loan and schedule summaries on one screen."
 import 'package:go_router/go_router.dart';
 import '../personal/layout.dart';
 import '../planning/loan_book.dart';
@@ -8,10 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/store.dart';
 import '../../core/widgets.dart';
 
+// Home receives the dashboard data loaded by Entry.
 class Home extends ConsumerWidget {
   const Home(this.data, {super.key});
   final Dashboard data;
 
+  // Build the cards and shortcuts. Watching providers refreshes the relevant figures when
+  // their data changes.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = [

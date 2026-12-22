@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I use the saved expense ID to show a purchase, edit it or attach proof of payment."
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
@@ -10,6 +12,7 @@ import 'ledger.dart';
 import 'layout.dart';
 import 'expense_form.dart';
 
+// Pick a JPEG or PNG, check size and decoding, and return bytes or null on cancellation.
 Future<Uint8List?> pickReceipt() async {
   const images = XTypeGroup(
       label: 'Receipt images',
@@ -30,10 +33,12 @@ Future<Uint8List?> pickReceipt() async {
   return bytes;
 }
 
+// The route supplies an expense ID and whether editing was requested.
 class ExpensePage extends ConsumerWidget {
   const ExpensePage(this.id, {super.key, this.edit = false});
   final int? id;
   final bool edit;
+  // Load the row through Riverpod and choose the details view or the prefilled form.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const appBar = SpendlyAppBar(backFallback: '/activity');
@@ -56,10 +61,13 @@ class ExpensePage extends ConsumerWidget {
   }
 }
 
+// Show the fields and actions for a single loaded transaction.
 class Details extends ConsumerWidget {
   const Details(this.row, {super.key});
   final RowData row;
+  // Extract the SQLite key used by receipt, edit and delete actions.
   int get id => row['id'] as int;
+  // Ask for an image and save the selected bytes through the local ledger.
   Future<void> attach(BuildContext context, WidgetRef ref) async {
     try {
       final bytes = await pickReceipt();
@@ -76,6 +84,7 @@ class Details extends ConsumerWidget {
     }
   }
 
+  // Ask for confirmation before deleting this expense and leaving its detail screen.
   Future<void> remove(BuildContext context, WidgetRef ref) async {
     final yes = await showDialog<bool>(
         context: context,
@@ -103,6 +112,7 @@ class Details extends ConsumerWidget {
     }
   }
 
+  // Display the transaction, any saved receipt and the available actions.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final image = row['image'] as Uint8List?;

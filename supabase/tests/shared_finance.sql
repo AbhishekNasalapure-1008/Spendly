@@ -1,11 +1,17 @@
+-- FACULTY EXPLANATION:
+-- "These database tests check payment decisions, competing refunds and the exact balances
+-- after approval."
 -- Disposable database only. All fixtures roll back.
 begin;
 set local plpgsql.check_asserts=on;
+-- In this disposable transaction, simulate a signed-in identity for each role check.
 create function pg_temp.identify(u uuid) returns void language plpgsql as $$
 begin
  perform set_config('request.jwt.claim.sub',u::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'is_anonymous',false)::text,true);
 end $$;
+-- Exercise separate requester and reviewer identities before rolling back all sample
+-- records.
 do $$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
  t uuid; invite text; refund uuid:=gen_random_uuid(); competing uuid:=gen_random_uuid();

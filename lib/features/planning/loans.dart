@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I keep the lending and borrowing forms here and let LoanBook enforce the repayment
+// rules."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/store.dart';
@@ -7,8 +10,10 @@ import '../personal/ledger.dart';
 import 'loan_book.dart';
 import 'forms.dart';
 
+// Display local loans and the actions available for each agreement.
 class Loans extends ConsumerWidget {
   const Loans({super.key});
+  // Open a new or prefilled loan dialog and send the completed values to LoanBook.
   Future<void> edit(BuildContext context, WidgetRef ref,
       [RowData? loan]) async {
     final book = LoanBook(await ref.read(databaseProvider.future));
@@ -54,6 +59,7 @@ class Loans extends ConsumerWidget {
             }));
   }
 
+  // Collect the repayment amount and day for the selected loan.
   Future<void> repay(BuildContext context, WidgetRef ref, RowData loan) async {
     var amount = outstanding(loan), day = dayKey(DateTime.now()), notes = '';
     await showDialog(
@@ -76,6 +82,7 @@ class Loans extends ConsumerWidget {
             }));
   }
 
+  // Watch loan data and display totals, status, individual records and actions.
   @override
   Widget build(BuildContext context, WidgetRef ref) => PageBody([
         const Heading('Loans & borrowing', 'Keep every repayment clear.'),
@@ -161,9 +168,11 @@ class Loans extends ConsumerWidget {
           footer: const FinanceNav(0));
 }
 
+// This widget receives the loan ID whose payments should be shown.
 class RepaymentHistory extends ConsumerWidget {
   const RepaymentHistory(this.id, {super.key});
   final int id;
+  // Watch repayments for that ID and display the history as it loads.
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
       ref.watch(repaymentsProvider(id)).when(

@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "A student can create a shared trip or join one using an invitation and a signed-in
+// identity."
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +13,13 @@ import '../personal/layout.dart';
 import 'shared_trip_store.dart';
 import 'shared_finance.dart';
 
+// The optional trip ID selects the list or a single shared trip.
 class SharedTrips extends ConsumerWidget {
   const SharedTrips({super.key, this.id});
   final String? id;
 
+  // Watch the session and switch between sign-in guidance and the current user’s trip
+  // content.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(sharedTripStore);
@@ -44,16 +50,19 @@ class SharedTrips extends ConsumerWidget {
   }
 }
 
+// Bind this view to a particular account, store and optional trip.
 class _TripContent extends StatefulWidget {
   const _TripContent(
       {super.key, required this.store, required this.uid, this.id});
   final SharedTripStore store;
   final String uid;
   final String? id;
+  // Create an independent State for the selected account and trip.
   @override
   State<_TripContent> createState() => _TripContentState();
 }
 
+// Keep the current query, input controllers and newly issued invitation on this screen.
 class _TripContentState extends State<_TripContent> {
   late Future<List<CloudRow>> rows = widget.store.read(widget.id);
   final name = TextEditingController();
@@ -63,6 +72,7 @@ class _TripContentState extends State<_TripContent> {
   String? newCode, error;
   bool busy = false;
 
+  // Release the input controllers when the user leaves or changes account.
   @override
   void dispose() {
     for (final c in [name, description, displayName, invite]) {
@@ -71,15 +81,18 @@ class _TripContentState extends State<_TripContent> {
     super.dispose();
   }
 
+  // Replace the pending query so the screen requests fresh cloud data.
   void refresh() => setState(() {
         rows = widget.store.read(widget.id);
       });
 
+  // Navigate to a shared trip by ID and reload the list on return.
   Future<void> open(String id) async {
     await context.push('/groups/shared/${Uri.encodeComponent(id)}');
     if (mounted) refresh();
   }
 
+  // Prevent overlapping actions and show feedback if a cloud request fails.
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
     setState(() {
@@ -109,6 +122,8 @@ class _TripContentState extends State<_TripContent> {
     }
   }
 
+  // Validate the display name and trip inputs, call create or join, then open the returned
+  // trip.
   Future<void> enterTrip(bool joining) async {
     if (displayName.text.trim().isEmpty ||
         (joining
@@ -130,6 +145,7 @@ class _TripContentState extends State<_TripContent> {
     await open(id);
   }
 
+  // Bind a labelled text field to its controller and enforce the length limit.
   Widget field(TextEditingController c, String label, int limit) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TextField(
@@ -140,10 +156,13 @@ class _TripContentState extends State<_TripContent> {
           maxLength: limit,
           decoration: InputDecoration(labelText: label, counterText: '')));
 
+  // Read the display name nested inside the member’s profile.
   String memberName(CloudRow row) => row['profile']['display_name'] as String;
+  // Extract the roster from the Supabase trip result.
   List<CloudRow> members(CloudRow trip) =>
       (trip['members'] as List).cast<CloudRow>();
 
+  // Present visible trips with separate create and join forms.
   List<Widget> list(List<CloudRow> trips) => [
         if (trips.isEmpty) const Text('You have no shared trips yet.'),
         for (final trip in trips)
@@ -170,6 +189,7 @@ class _TripContentState extends State<_TripContent> {
         ]),
       ];
 
+  // Ask for revised details, save them through the store and refresh the trip.
   Future<void> edit(CloudRow trip) async {
     name.text = trip['name'];
     description.text = trip['description'];
@@ -208,6 +228,7 @@ class _TripContentState extends State<_TripContent> {
     if (mounted) refresh();
   }
 
+  // Render the roster and finance dashboard. The treasurer also sees invitation controls.
   List<Widget> detail(CloudRow trip) {
     final keeper = trip['treasurer_id'];
     return [
@@ -287,6 +308,7 @@ class _TripContentState extends State<_TripContent> {
     ];
   }
 
+  // Handle loading, errors and the result of the active trip query.
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

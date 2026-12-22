@@ -1,6 +1,11 @@
+-- FACULTY EXPLANATION:
+-- "I keep financial decisions in PostgreSQL so every device uses the same permissions and
+-- balances."
 begin;
 set local role postgres;
 
+-- A submission starts pending. Trip-scoped keys check the payer and submitter, while the
+-- request ID protects retries.
 create table public.shared_expenses (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references public.trips(id),
@@ -21,6 +26,8 @@ create table public.shared_expenses (
   foreign key (trip_id, payer_id) references public.trip_members(trip_id, user_id)
 );
 
+-- Store one paise amount per participant. Both the expense and the member must belong to
+-- this trip.
 create table public.shared_expense_splits (
   trip_id uuid not null,
   expense_id uuid not null,
@@ -37,15 +44,19 @@ alter table public.shared_expense_splits enable row level security;
 revoke all on public.shared_expenses, public.shared_expense_splits from public, anon, authenticated;
 grant select on public.shared_expenses, public.shared_expense_splits to authenticated;
 
+-- Approved purchases are visible to members. Other decisions are limited to the submitter
+-- and treasurer.
 create policy shared_expense_visibility on public.shared_expenses for select to authenticated
   using (spendly_private.is_member(trip_id) and
     (status = 'approved' or submitted_by = spendly_private.actor_id()
      or exists (select 1 from public.trips t where t.id = shared_expenses.trip_id
                 and t.treasurer_id = spendly_private.actor_id())));
+-- A participant share follows the viewing rights of its parent expense.
 create policy shared_split_visibility on public.shared_expense_splits for select to authenticated
   using (exists (select 1 from public.shared_expenses e where e.id = expense_id));
 
 
+-- Record the contributor separately from the treasurer who received the cash.
 create table public.shared_contributions (
   id uuid primary key,
   trip_id uuid not null,
@@ -58,6 +69,8 @@ create table public.shared_contributions (
   foreign key(trip_id,member_id) references public.trip_members(trip_id,user_id),
   foreign key(trip_id,recorded_by) references public.trip_members(trip_id,user_id)
 );
+-- A null payer means a pool refund. A final decision needs a timestamp and an independent
+-- reviewer.
 create table public.shared_payments (
   id uuid primary key,
   trip_id uuid not null,
@@ -77,6 +90,7 @@ create table public.shared_payments (
   foreign key(trip_id,requested_by) references public.trip_members(trip_id,user_id),
   foreign key(trip_id,decided_by) references public.trip_members(trip_id,user_id)
 );
+-- Link the expense reviewer to the same trip as the submission.
 alter table public.shared_expenses add column reviewed_by uuid,
   add column reviewed_at timestamptz, add column review_reason text,
   add foreign key(trip_id,reviewed_by) references public.trip_members(trip_id,user_id);
@@ -86,10 +100,14 @@ alter table public.shared_payments enable row level security;
 alter table public.shared_contributions enable row level security;
 revoke all on public.shared_payments,public.shared_contributions from public,anon,authenticated;
 grant select on public.shared_payments,public.shared_contributions to authenticated;
+-- Only members can read the trip’s payment history.
 create policy members_read_payments on public.shared_payments for select to authenticated using(spendly_private.is_member(trip_id));
+-- Apply the same membership requirement to deposits.
 create policy members_read_contributions on public.shared_contributions for select to authenticated using(spendly_private.is_member(trip_id));
 
 -- Every financial writer takes this lock before reading or changing balances.
+-- Keep a private revision per trip so competing financial writes can detect stale
+-- transactions.
 create table spendly_private.ledger_versions (
   trip_id uuid primary key references public.trips(id),
   revision bigint not null
@@ -97,6 +115,8 @@ create table spendly_private.ledger_versions (
 revoke all on spendly_private.ledger_versions from public,anon,authenticated;
 alter table spendly_private.ledger_versions enable row level security;
 
+-- Verify membership and lock this trip before changing money. Return its treasurer for
+-- role checks.
 create function spendly_private.lock_ledger(p_trip uuid) returns uuid
 language plpgsql set search_path='' as $$
 declare keeper uuid;
@@ -110,6 +130,8 @@ begin
 end $$;
 
 -- Positive balance is a claim. A null account represents the pool as debtor.
+-- Return a member’s net claim or the pool’s signed balance. Only approved expenses and
+-- confirmed transfers count.
 create function spendly_private.balance(p_trip uuid,p_user uuid) returns numeric
 language sql stable set search_path='' as $$
   select coalesce(sum(delta),0) from (
@@ -125,6 +147,8 @@ language sql stable set search_path='' as $$
 $$;
 revoke all on function spendly_private.lock_ledger(uuid),spendly_private.balance(uuid,uuid) from public,anon,authenticated;
 
+-- Allow the treasurer to record cash received once. An identical retry has no extra
+-- effect.
 create function public.record_shared_contribution(p_trip uuid,p_request uuid,p_member uuid,p_amount bigint,p_day date,p_notes text)
 returns void language plpgsql security definer set search_path='' as $$
 declare keeper uuid:=spendly_private.lock_ledger(p_trip); actor uuid:=spendly_private.actor_id();
@@ -138,6 +162,8 @@ begin
     then raise exception 'Conflicting request'; end if;
 end $$;
 
+-- Record a pending peer payment or treasurer refund within the current debt and claim
+-- limits.
 create function public.request_shared_payment(p_trip uuid,p_request uuid,p_pool boolean,p_recipient uuid,p_amount bigint)
 returns void language plpgsql security definer set search_path='' as $$
 declare keeper uuid:=spendly_private.lock_ledger(p_trip); actor uuid:=spendly_private.actor_id();
@@ -152,6 +178,8 @@ begin
     values(p_request,p_trip,payer,p_recipient,actor,p_amount);
 end $$;
 
+-- Only the recipient can decide an ordinary payment. A treasurer’s own refund needs a
+-- different trip member.
 create function public.decide_shared_payment(p_trip uuid,p_payment uuid,p_confirm boolean)
 returns void language plpgsql security definer set search_path='' as $$
 declare actor uuid:=spendly_private.actor_id(); payment public.shared_payments;
@@ -168,6 +196,8 @@ begin
       spendly_private.balance(p_trip,payment.recipient_id)) then raise exception 'Balance has changed'; end if;
   update public.shared_payments set status=decision,decided_by=actor,decided_at=clock_timestamp() where id=p_payment;
 end $$;
+-- Save the expense and exact participant shares together. An incorrect total rolls the
+-- operation back.
 create function public.submit_shared_expense(p_trip uuid,p_request uuid,p_title text,p_category text,p_day date,
   p_amount bigint,p_payer uuid,p_source text,p_notes text,p_splits jsonb) returns uuid
 language plpgsql security definer set search_path='' as $$
@@ -189,6 +219,8 @@ begin
     then raise exception 'Allocations must total the expense'; end if;
   return expense;
 end $$;
+-- Require a pending submission and its treasurer. An approved pool purchase needs enough
+-- available cash.
 create function public.review_shared_expense(p_trip uuid,p_expense uuid,p_approve boolean,p_reason text)
 returns void language plpgsql security definer set search_path='' as $$
 declare keeper uuid:=spendly_private.lock_ledger(p_trip); expense public.shared_expenses;
@@ -201,6 +233,8 @@ begin
   update public.shared_expenses set status=case when p_approve then 'approved' else 'rejected' end,
     reviewed_by=keeper,reviewed_at=clock_timestamp(),review_reason=left(p_reason,2000) where id=p_expense;
 end $$;
+-- Return one balance per member plus the pool. Text preserves exact integers for clients
+-- with limited numeric precision.
 create function public.shared_balances(p_trip uuid) returns table(member_id uuid,net_paise text)
 language plpgsql stable security definer set search_path='' as $$
 begin

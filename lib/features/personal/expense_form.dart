@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I reuse one form for adding a purchase and editing a saved expense."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/store.dart';
@@ -5,13 +7,16 @@ import '../../core/widgets.dart';
 import 'ledger.dart';
 import 'layout.dart';
 
+// An optional original row supplies the starting values for an edit.
 class ExpenseForm extends ConsumerStatefulWidget {
   const ExpenseForm({super.key, this.original});
   final RowData? original;
+  // Create a separate form State for this expense.
   @override
   ConsumerState<ExpenseForm> createState() => _ExpenseFormState();
 }
 
+// Keep the draft and save flag while the user changes fields.
 class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   final form = GlobalKey<FormState>();
   late final row = widget.original;
@@ -22,6 +27,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       payment = row?['payment'] as String? ?? 'UPI';
   late DateTime date = row == null ? DateTime.now() : expenseDate(row!);
   bool busy = false;
+  // Validate the fields, convert the amount to paise and pass the row and optional ID to
+  // Ledger.save.
   Future<void> save() async {
     if (busy || !form.currentState!.validate()) return;
     setState(() => busy = true);
@@ -46,6 +53,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     }
   }
 
+  // Build the inputs and choices. setState redraws the form after a local selection
+  // changes.
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: const SpendlyAppBar(backFallback: '/activity'),

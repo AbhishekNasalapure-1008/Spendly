@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I use the Groups tab to separate local trips from trips shared through Supabase."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../personal/ledger.dart';
 import '../planning/forms.dart';
 import 'trip_book.dart';
 
+// Build a text field that reports edits to the caller and can require a nonempty value.
 Widget tripText(String label, String initial, ValueChanged<String> change,
         {bool required = false}) =>
     TextFormField(
@@ -18,6 +21,8 @@ Widget tripText(String label, String initial, ValueChanged<String> change,
         validator: (v) => required && (v == null || v.trim().isEmpty)
             ? 'Enter $label'
             : null);
+// Open the trip form. An existing row selects editing, otherwise TripBook creates a new
+// local trip.
 Future<void> editTrip(BuildContext context, WidgetRef ref,
     [RowData? trip]) async {
   var name = trip?['name'] as String? ?? '',
@@ -52,14 +57,18 @@ Future<void> editTrip(BuildContext context, WidgetRef ref,
   if (created != null && context.mounted) context.push('/groups/$created');
 }
 
+// The Groups screen links to both local and authenticated cloud trips.
 class Groups extends ConsumerStatefulWidget {
   const Groups({super.key});
+  // Create a State to remember the selected trip filter.
   @override
   ConsumerState<Groups> createState() => _GroupsState();
 }
 
+// Keep the selected status while the local trip list refreshes.
 class _GroupsState extends ConsumerState<Groups> {
   String status = 'All';
+  // Display trips matching the status and offer the shared trip entry point.
   @override
   Widget build(BuildContext context) => PageBody([
         const Heading('Group trips', 'Shared spending, clear settlements'),

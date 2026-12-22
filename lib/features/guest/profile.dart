@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I use this screen to manage the local profile and open optional cloud settings."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,8 +8,11 @@ import '../../core/widgets.dart';
 import '../personal/layout.dart';
 import '../planning/forms.dart';
 
+// This Riverpod consumer reads the current student profile.
 class Profile extends ConsumerWidget {
   const Profile({super.key});
+  // Display the local name, provide an edit dialog and link to budgets, reminders, reports
+  // and sign-in.
   @override
   Widget build(BuildContext context, WidgetRef ref) => PageBody([
         const Heading('Profile & settings', 'Your preferences and data.'),

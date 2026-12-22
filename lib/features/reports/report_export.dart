@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I turn the selected report into a file or a short summary that Android can share."
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -6,15 +8,18 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'report.dart';
 
+// Convert a signed paise value into decimal text with two fractional digits.
 String amountText(int paise) =>
     "${paise < 0 ? '-' : ''}${paise.abs() ~/ 100}.${(paise.abs() % 100).toString().padLeft(2, '0')}";
 
+// Escape quotes and guard spreadsheet cells that could be interpreted as formulas.
 String _csvCell(String s) {
   // Quoting alone does not stop spreadsheet formula interpretation.
   final unsafe = RegExp(r'^[\s\uFEFF]*[=+@-]|^[\t\r\n]').hasMatch(s);
   return '"${(unsafe ? "'$s" : s).replaceAll('"', '""')}"';
 }
 
+// Build a CSV with column headings and encode its rows as bytes.
 Uint8List csvReport(FinanceReport report) {
   final csv = StringBuffer(
       '\uFEFFReport,Subject,Period,Section,Item,Date,Category,Payment source or method,Member,Amount INR\r\n');
@@ -36,6 +41,7 @@ Uint8List csvReport(FinanceReport report) {
   return Uint8List.fromList(utf8.encode(csv.toString()));
 }
 
+// Load the bundled font and turn report sections into PDF bytes.
 Future<Uint8List> pdfReport(FinanceReport report) async {
   final font =
       pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
@@ -101,6 +107,7 @@ Future<Uint8List> pdfReport(FinanceReport report) async {
 }
 
 const _channel = MethodChannel('spendly/reports');
+// Generate PDF or CSV bytes for a web download or the Android share sheet.
 Future<void> exportReport(FinanceReport report, String format) async {
   final pdf = format == 'pdf';
   final bytes = pdf ? await pdfReport(report) : csvReport(report);
@@ -114,6 +121,7 @@ Future<void> exportReport(FinanceReport report, String format) async {
   }
 }
 
+// Prepare a short text summary for sharing through the native channel.
 Future<void> shareSummary(FinanceReport report) async {
   final text = [
     report.subject,

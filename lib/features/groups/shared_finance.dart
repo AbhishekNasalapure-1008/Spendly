@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "For shared trips the server owns the balances. This screen collects actions and reloads
+// the result."
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
@@ -8,6 +11,7 @@ import '../../core/store.dart';
 import '../personal/details.dart';
 import 'shared_trip_store.dart';
 
+// Create a random request ID so a retry of the same draft can be recognized by the server.
 String financeRequestId() {
   final random = Random.secure();
   final bytes = List.generate(16, (_) => random.nextInt(256));
@@ -23,19 +27,25 @@ String financeRequestId() {
   ].join('-');
 }
 
+// This dashboard receives a shared trip, signed-in user ID and Supabase store.
 class SharedFinance extends StatefulWidget {
   const SharedFinance(
       {super.key, required this.store, required this.trip, required this.uid});
   final SharedTripStore store;
   final CloudRow trip;
   final String uid;
+  // Create the State that observes financial activity for this trip.
   @override
   State<SharedFinance> createState() => _SharedFinanceState();
 }
 
+// Keep the active snapshot, subscription and request status together.
 class _SharedFinanceState extends State<SharedFinance> {
+  // Identify the trip for every financial request.
   String get trip => widget.trip['id'];
+  // Compare the current account with the treasurer to choose which controls to show.
   bool get treasurer => widget.uid == widget.trip['treasurer_id'];
+  // Map account IDs to names for the balances and transfer history.
   Map<String, String> get names => {
         for (final m in widget.trip['members'])
           m['user_id'] as String: m['profile']['display_name'] as String
@@ -44,11 +54,15 @@ class _SharedFinanceState extends State<SharedFinance> {
   late Future<CloudRow> snapshot;
   bool busy = false;
   String? error;
+  // Request the current financial snapshot from the store.
   Future<CloudRow> load() => widget.store.financeSnapshot(trip);
+  // Replace the displayed query so Flutter waits for fresh balances.
   void refresh() {
     if (mounted) setState(() => snapshot = load());
   }
 
+  // Load once and listen for activity. Each notification requests new data from
+  // PostgreSQL.
   @override
   void initState() {
     super.initState();
@@ -66,12 +80,14 @@ class _SharedFinanceState extends State<SharedFinance> {
     });
   }
 
+  // Stop listening when this dashboard leaves the widget tree.
   @override
   void dispose() {
     subscription.cancel();
     super.dispose();
   }
 
+  // Guard against repeated taps, wait for the action and refresh after success.
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
     setState(() {
@@ -91,10 +107,13 @@ class _SharedFinanceState extends State<SharedFinance> {
     }
   }
 
+  // Add the current trip ID to each remote function call.
   Future<dynamic> rpc(String name, CloudRow values) =>
       widget.store.financeAction(name, {'p_trip': trip, ...values});
+  // Disable the action button while another operation is running.
   Widget action(String label, Future<void> Function() fn) =>
       TextButton(onPressed: busy ? null : () => run(fn), child: Text(label));
+  // Download an attached receipt or pick and upload an image for this expense.
   Future<void> receipt(CloudRow e) async {
     final path = '$trip/${e['id']}';
     if (e['receipt'] == true) {
@@ -112,6 +131,8 @@ class _SharedFinanceState extends State<SharedFinance> {
     }
   }
 
+  // Open the correct input dialog and route its values to the expense, contribution or
+  // payment RPC.
   Future<void> entry(String kind,
       {String? recipient, bool pool = false, BigInt? maximum}) async {
     await showDialog<void>(
@@ -133,6 +154,7 @@ class _SharedFinanceState extends State<SharedFinance> {
             }));
   }
 
+  // Display the snapshot with approval controls, balances, transfers and activity history.
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -328,6 +350,7 @@ class _SharedFinanceState extends State<SharedFinance> {
       ]);
 }
 
+// Check the image signature before labelling a receipt as PNG or JPEG.
 String receiptType(Uint8List b) {
   if (b.length >= 8 && b.take(8).join(',') == '137,80,78,71,13,10,26,10') {
     return 'image/png';
@@ -338,12 +361,15 @@ String receiptType(Uint8List b) {
   throw const FormatException('Choose a JPEG or PNG receipt.');
 }
 
+// Format large signed paise balances without converting through floating-point rupees.
 String bigRupees(BigInt value) {
   final digits = value.abs().toString().padLeft(3, '0');
   return '${value.isNegative ? '-' : ''}₹${digits.substring(0, digits.length - 2)}.${digits.substring(digits.length - 2)}';
 }
 
 typedef Recommendation = ({String? from, String to, BigInt amount});
+// Pair amounts owed with amounts due. A null source represents the pool. Suggestions do
+// not move money.
 List<Recommendation> suggestions(Map<String?, BigInt> balances) {
   final remaining = Map.of(balances);
   final ids = remaining.keys.toList()
@@ -362,8 +388,10 @@ List<Recommendation> suggestions(Map<String?, BigInt> balances) {
   return result;
 }
 
+// Ask the treasurer for an optional rejection explanation.
 class _Reason extends StatelessWidget {
   const _Reason();
+  // Return the entered reason when the treasurer confirms the rejection.
   @override
   Widget build(BuildContext context) {
     var reason = '';
@@ -384,6 +412,7 @@ class _Reason extends StatelessWidget {
   }
 }
 
+// Reuse one dialog for expense, contribution and transfer requests.
 class _FinanceEntry extends StatefulWidget {
   const _FinanceEntry(
       {required this.kind,
@@ -395,10 +424,12 @@ class _FinanceEntry extends StatefulWidget {
   final Map<String, String> names;
   final BigInt? maximum;
   final Future<void> Function(CloudRow) save;
+  // Create a draft that retains the same request ID across retries.
   @override
   State<_FinanceEntry> createState() => _FinanceEntryState();
 }
 
+// Track the draft fields, individual allocations and validation feedback.
 class _FinanceEntryState extends State<_FinanceEntry> {
   final request = financeRequestId();
   late String member = widget.uid;
@@ -411,7 +442,10 @@ class _FinanceEntryState extends State<_FinanceEntry> {
   final allocations = <String, String>{};
   bool saving = false;
   String? error;
+  // Check whether the form needs expense-specific fields such as payer and shares.
   bool get expense => widget.kind == 'Expense';
+  // Convert money to paise, check payment limits and require exact split totals before
+  // sending the draft.
   Future<void> save() async {
     final total = parsePaise(amount);
     if (total == null ||
@@ -473,6 +507,7 @@ class _FinanceEntryState extends State<_FinanceEntry> {
     }
   }
 
+  // Choose the keyboard and input limits for a labelled field.
   Widget field(String label, ValueChanged<String> changed,
           {bool money = false, int? limit}) =>
       TextField(
@@ -482,6 +517,7 @@ class _FinanceEntryState extends State<_FinanceEntry> {
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
           decoration: InputDecoration(labelText: label));
+  // Show the fields relevant to this kind of request and disable repeated saves.
   @override
   Widget build(BuildContext context) => AlertDialog(
           title: Text(widget.kind),

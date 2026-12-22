@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "Students can schedule a repeating payment and separately add a calendar reminder."
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -12,10 +14,12 @@ import 'forms.dart';
 import 'loan_book.dart';
 import 'schedule_book.dart';
 
+// Read saved schedules for the recurring screen and Home summary.
 final schedulesProvider = FutureProvider((ref) async {
   ref.watch(changes);
   return ScheduleBook(await ref.watch(databaseProvider.future)).list();
 });
+// Turn the next payment date and title into calendar event text for a browser download.
 String reminderCalendar(RowData row, DateTime stamp) {
   final day = row['next_day'];
   final summary = (row['title'] as String)
@@ -50,6 +54,8 @@ String reminderCalendar(RowData row, DateTime stamp) {
   ].join('\r\n');
 }
 
+// Save an event file on web or ask Android to open the calendar through a platform
+// channel.
 Future<void> addReminder(BuildContext context, RowData row) async {
   try {
     if (kIsWeb) {
@@ -80,14 +86,17 @@ Future<void> addReminder(BuildContext context, RowData row) async {
   }
 }
 
+// This screen lists schedules and lets the student change their status.
 class Recurring extends ConsumerWidget {
   const Recurring({super.key, this.selected = 0});
   final int selected;
+  // Tell Riverpod to reload the affected views after schedule changes.
   void refresh(WidgetRef ref) {
     ref.read(changes.notifier).state++;
     ref.invalidate(dashboardProvider);
   }
 
+  // Collect an amount, frequency and start date for a new or existing schedule.
   Future<void> edit(BuildContext context, WidgetRef ref, [RowData? row]) async {
     var title = row?['title'] as String? ?? '',
         category = row?['category'] as String? ?? 'Food',
@@ -130,6 +139,7 @@ class Recurring extends ConsumerWidget {
             }));
   }
 
+  // Apply the selected action through ScheduleBook and refresh the displayed schedule.
   Future<void> status(
       BuildContext context, WidgetRef ref, RowData row, String target) async {
     if (target == 'Cancelled') {
@@ -161,6 +171,7 @@ class Recurring extends ConsumerWidget {
     }
   }
 
+  // Show upcoming payments, schedule details and the available control buttons.
   @override
   Widget build(BuildContext context, WidgetRef ref) => PageBody([
         const Heading('Recurring expenses', 'Never miss a regular payment.'),

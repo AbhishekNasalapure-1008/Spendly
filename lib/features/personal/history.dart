@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I filter the saved expenses here so the student can find a specific transaction."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/store.dart';
@@ -5,16 +7,20 @@ import '../../core/widgets.dart';
 import 'layout.dart';
 import 'ledger.dart';
 
+// Activity keeps the current search and filter choices while the student browses.
 class History extends ConsumerStatefulWidget {
   const History({super.key});
+  // Create the State for this visit to transaction history.
   @override
   ConsumerState<History> createState() => _HistoryState();
 }
 
+// Hold the title query, category and date range separately from the saved records.
 class _HistoryState extends ConsumerState<History> {
   String search = '';
   String? category;
   DateTimeRange? range;
+  // Watch the expense list and display the matching transactions and their total.
   @override
   Widget build(BuildContext context) {
     final locale = MaterialLocalizations.of(context);

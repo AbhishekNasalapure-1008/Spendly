@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I start Flutter here and make cloud services optional so personal finance can work
+// offline."
 import 'features/groups/trip_screen.dart';
 import 'features/groups/settlement_screen.dart';
 import 'features/reports/reports_screen.dart';
@@ -27,6 +30,8 @@ import 'core/widgets.dart';
 import 'features/guest/guest.dart';
 import 'features/home/home.dart';
 
+// Prepare platform services before awaiting Supabase. A Future represents a result that
+// arrives later.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -34,6 +39,7 @@ Future<void> main() async {
   const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   GoTrueClient? auth;
   SharedTripStore? shared;
+  // Only try cloud setup when both build-time values are present.
   if (url.trim().isNotEmpty && key.trim().isNotEmpty) {
     try {
       final sdk = await Supabase.initialize(
@@ -50,12 +56,16 @@ Future<void> main() async {
           'Supabase initialization failed. Continuing with local SQLite.');
     }
   }
+  // ProviderScope shares the available clients with descendants. runApp mounts the widget
+  // tree.
   runApp(ProviderScope(overrides: [
     cloudAuth.overrideWithValue(auth),
     sharedTripStore.overrideWithValue(shared)
   ], child: const Spendly()));
 }
 
+// GoRouter maps paths to screens and sends users without a local profile back to
+// onboarding.
 final router = GoRouter(
     redirect: (context, state) async {
       if (state.uri.path == '/' || state.uri.path == '/setup') return null;
@@ -125,17 +135,21 @@ final router = GoRouter(
       GoRoute(path: '/setup', builder: (_, __) => const Setup()),
     ]);
 
+// The root widget connects app-wide state to Riverpod.
 class Spendly extends ConsumerStatefulWidget {
   const Spendly({super.key});
+  // Create the State that owns the timer and callback subscription for this app instance.
   @override
   ConsumerState<Spendly> createState() => _SpendlyState();
 }
 
+// Keep lifecycle resources alive across rebuilds of the root widget.
 class _SpendlyState extends ConsumerState<Spendly> {
   final messenger = GlobalKey<ScaffoldMessengerState>();
   Timer? midnight;
   StreamSubscription<dynamic>? callbacks;
   late final AppLifecycleListener lifecycle;
+  // On startup, listen for app resumes and pass Android sign-in codes to Supabase.
   @override
   void initState() {
     super.initState();
@@ -156,6 +170,7 @@ class _SpendlyState extends ConsumerState<Spendly> {
     scheduleMidnight();
   }
 
+  // Schedule a refresh at the next local midnight so a running app notices a new day.
   void scheduleMidnight() {
     midnight?.cancel();
     final now = DateTime.now();
@@ -163,6 +178,7 @@ class _SpendlyState extends ConsumerState<Spendly> {
         DateTime(now.year, now.month, now.day + 1).difference(now), refreshDay);
   }
 
+  // Recheck due schedules and refresh date-sensitive providers when the day changes.
   Future<void> refreshDay() async {
     scheduleMidnight();
     try {
@@ -181,6 +197,7 @@ class _SpendlyState extends ConsumerState<Spendly> {
     }
   }
 
+  // Release timers and listeners when Flutter removes the application State.
   @override
   void dispose() {
     callbacks?.cancel();
@@ -189,6 +206,7 @@ class _SpendlyState extends ConsumerState<Spendly> {
     super.dispose();
   }
 
+  // Build the themed Material app and delegate screen selection to the router.
   @override
   Widget build(BuildContext context) => MaterialApp.router(
       scaffoldMessengerKey: messenger,
@@ -212,8 +230,10 @@ class _SpendlyState extends ConsumerState<Spendly> {
                   borderSide: BorderSide.none))));
 }
 
+// This entry screen waits for the local profile before choosing the first page.
 class Entry extends ConsumerWidget {
   const Entry({super.key});
+  // Watch the dashboard result and show loading, recovery, Welcome or Home as appropriate.
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
       ref.watch(dashboardProvider).when(

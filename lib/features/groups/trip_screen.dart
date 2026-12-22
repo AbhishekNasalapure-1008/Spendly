@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I use the current trip ID to connect member actions, costs and reviews to the same
+// local ledger."
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,24 +17,31 @@ import 'settlement_screen.dart';
 import 'settlement_book.dart';
 import 'trip_book.dart';
 
+// The route identifies both the trip and the section to display.
 class TripScreen extends ConsumerStatefulWidget {
   const TripScreen(this.id, {super.key, this.section = 'overview'});
   final int id;
   final String section;
+  // Create the State that holds the activity and approval filters.
   @override
   ConsumerState<TripScreen> createState() => _TripScreenState();
 }
 
+// Coordinate the trip forms and refresh the screen after writes.
 class _TripScreenState extends ConsumerState<TripScreen> {
   String filter = 'All', reviewFilter = 'Pending';
+  // Read the trip ID supplied by the route.
   int get id => widget.id;
+  // Push a section of this trip onto the navigation stack.
   void open(String section) => context.push('/groups/$id/$section');
+  // Run the supplied TripBook action and notify the trip providers when it succeeds.
   Future<void> write(Future<void> Function(TripBook) action) async {
     final db = await ref.read(databaseProvider.future);
     await action(TripBook(db));
     if (mounted) ref.read(tripRevision.notifier).state++;
   }
 
+  // Ask the user before running a consequential trip action.
   Future<void> confirm(String title, String detail,
       Future<void> Function(TripBook) action) async {
     final yes = await showDialog<bool>(
@@ -58,12 +68,14 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     }
   }
 
+  // Present the supplied fields and save action in the shared planning dialog.
   Future<void> form(String title, List<Widget> fields,
           Future<void> Function(TripBook) save) =>
       showDialog<void>(
           context: context,
           builder: (_) => PlanningForm(
               title: title, fields: fields, save: () => write(save)));
+  // Build a selector that reports the chosen member ID to its caller.
   Widget memberField(String label, List<RowData> members, int initial,
           ValueChanged<int> change) =>
       DropdownButtonFormField<int>(
@@ -77,6 +89,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
           onChanged: (v) {
             if (v != null) change(v);
           });
+  // Collect the contributor, amount, date and notes for a new or edited deposit.
   void contribution(TripData d, [RowData? old]) {
     final members = d.members
         .where((r) => r['active'] == 1 || r['id'] == old?['member'])
@@ -98,6 +111,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
             id: old?['id'] as int?));
   }
 
+  // Show the roster and controls for local roles and membership.
   List<Widget> members(TripData d, bool active) => [
         InfoCard('${rupees(d.trip['collected'] as int)} collected',
             '${d.trip['people']} active members',
@@ -162,6 +176,8 @@ class _TripScreenState extends ConsumerState<TripScreen> {
               onPressed: () => contribution(d),
               child: const Text('Record contribution'))
       ];
+  // Collect replacement allocations and let SettlementBook check whether correction is
+  // allowed.
   Future<void> correctSplit(RowData expense, TripData data) async {
     final ids = parseParticipants(expense['participants'] as String);
     String type = 'Equal', values = '';
@@ -189,6 +205,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
             .updateSplit(id, expense['id'] as int, type, values));
   }
 
+  // Display one expense with its receipt and any available review actions.
   Widget expense(RowData e, TripData d, {bool review = false}) => Card(
       color: Colors.white,
       child: ExpansionTile(
@@ -257,6 +274,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
                           Text(decision == 'Approved' ? 'Approve' : 'Reject'))
               ])
           ]));
+  // Load the trip and display the selected section with navigation back to the overview.
   @override
   Widget build(BuildContext context) => ref.watch(tripData(id)).when(
       loading: () => Scaffold(
@@ -393,18 +411,22 @@ class _TripScreenState extends ConsumerState<TripScreen> {
           footer: const FinanceNav(3));
       });
 
+  // From a section return to this trip, and from the overview return to Groups.
   String get backDestination =>
       widget.section == 'overview' ? '/groups' : '/groups/$id';
 }
 
+// Collect a local group purchase and pass it to the parent through onSave.
 class SubmitExpense extends StatefulWidget {
   const SubmitExpense(this.data, {super.key, required this.onSave});
   final TripData data;
   final Future<void> Function(Future<void> Function(TripBook)) onSave;
+  // Create a fresh draft for this submission.
   @override
   State<SubmitExpense> createState() => _SubmitExpenseState();
 }
 
+// Keep the amount, funding source, selected participants and optional receipt together.
 class _SubmitExpenseState extends State<SubmitExpense> {
   final form = GlobalKey<FormState>();
   String title = '',
@@ -420,11 +442,13 @@ class _SubmitExpenseState extends State<SubmitExpense> {
   Uint8List? receipt;
   bool busy = false;
 
+  // Limit the participant choices to active members of the loaded trip.
   List<({int id, String name})> get _activeParticipants => widget.data.members
       .where((m) => m['active'] == 1)
       .map((m) => (id: m['id'] as int, name: m['name'] as String))
       .toList();
 
+  // Build the form and validate the participant split before submitting the draft.
   @override
   Widget build(BuildContext context) => Form(
       key: form,

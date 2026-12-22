@@ -1,3 +1,6 @@
+-- FACULTY EXPLANATION:
+-- "I check for naming conflicts before deployment so existing database objects are
+-- preserved."
 -- Read only. Run in the intended project's SQL Editor before either Stage 4 migration.
 -- An initial deployment should return zero collisions. Investigate each row before proceeding.
 with relations(name) as (values

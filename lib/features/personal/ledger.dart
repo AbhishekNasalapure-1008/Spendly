@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I separate expense forms from SQLite writes so a single save can update both history
+// and Home."
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
@@ -6,7 +9,9 @@ import '../../core/schema.dart';
 
 const payments = ['UPI', 'Cash', 'Card', 'Bank transfer', 'Unspecified'];
 typedef RowData = Map<String, Object?>;
+// This revision number signals that a local finance query needs fresh data.
 final changes = StateProvider<int>((ref) => 0);
+// Build a Ledger with the open database and a callback that refreshes dependent screens.
 final ledgerProvider = FutureProvider((ref) async {
   final db = await ref.watch(databaseProvider.future);
   return Ledger(db, () {
@@ -15,10 +20,13 @@ final ledgerProvider = FutureProvider((ref) async {
   });
 });
 
+// The ledger owns local expense, limit and receipt writes.
 class Ledger {
   Ledger(this.db, this.changed);
   final Database db;
   final void Function() changed;
+  // An absent ID creates a row. An existing ID updates one expense. Notify listeners after
+  // success.
   Future<void> save(RowData values, {int? id}) async {
     if (id == null) {
       await db.insert('expenses', values);
@@ -30,11 +38,13 @@ class Ledger {
     changed();
   }
 
+  // Remove the expense identified by its SQLite ID and refresh observers.
   Future<void> delete(int id) async {
     await db.delete('expenses', where: 'id=?', whereArgs: [id]);
     changed();
   }
 
+  // Save a limit for this month and category, replacing the previous amount for that pair.
   Future<void> limit(DateTime month, String category, int amount) async {
     await db.insert('budgets',
         {'month': monthKey(month), 'category': category, 'amount': amount},
@@ -42,6 +52,7 @@ class Ledger {
     changed();
   }
 
+  // Link the selected image bytes to one expense, replacing its prior receipt.
   Future<void> attach(int id, Uint8List bytes) async {
     await db.insert('receipts', {'expense': id, 'image': bytes},
         conflictAlgorithm: ConflictAlgorithm.replace);
@@ -49,11 +60,13 @@ class Ledger {
   }
 }
 
+// Watch the revision and return expenses newest first, breaking date ties by ID.
 final expensesProvider = FutureProvider((ref) async {
   ref.watch(changes);
   return (await ref.watch(databaseProvider.future))
       .query('expenses', orderBy: 'occurred DESC, id DESC');
 });
+// Load a single expense by ID. A left join also returns expenses without receipts.
 final expenseProvider =
     FutureProvider.autoDispose.family<RowData?, int>((ref, id) async {
   ref.watch(changes);
@@ -62,10 +75,14 @@ final expenseProvider =
       [id]);
   return rows.firstOrNull;
 });
+// Convert the stored millisecond timestamp into a date for display and filtering.
 DateTime expenseDate(RowData row) =>
     DateTime.fromMillisecondsSinceEpoch(row['occurred'] as int);
+// Convert paise into editable rupee text with exactly two fractional digits.
 String decimalAmount(int paise) =>
     '${paise ~/ 100}.${(paise % 100).toString().padLeft(2, '0')}';
+// Match the title and optional category, then include every time on the selected final
+// day.
 List<RowData> filterExpenses(List<RowData> rows, String search,
     String? category, DateTime? start, DateTime? end) {
   final afterEnd =

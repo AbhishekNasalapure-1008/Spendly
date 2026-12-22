@@ -1,10 +1,17 @@
+// FACULTY EXPLANATION:
+// "I keep the SQLite table definitions and upgrade steps together so older installations
+// can retain their records."
 import 'package:sqflite/sqflite.dart';
 
+// Turn a date into a month key. March 2026 becomes 202603.
 int monthKey(DateTime date) => date.year * 100 + date.month;
+// Store the calendar day as YYYYMMDD so dates sort correctly as integers.
 int dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+// Recover the year, month and day from the stored integer for display or date arithmetic.
 DateTime fromDay(int key) =>
     DateTime(key ~/ 10000, key ~/ 100 % 100, key % 100);
 
+// Extend expenses and add local budget and receipt storage to the supplied database.
 Future<void> addPersonalFinance(Database db) async {
   await db.execute(
       "ALTER TABLE expenses ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'");
@@ -23,6 +30,7 @@ Future<void> addPersonalFinance(Database db) async {
       [monthKey(DateTime.now())]);
 }
 
+// Link repayments to their original loans so each balance can use its payment history.
 Future<void> addLoans(Database db) async {
   await db.execute("""
     CREATE TABLE loans (id INTEGER PRIMARY KEY, person TEXT NOT NULL,
@@ -38,6 +46,7 @@ Future<void> addLoans(Database db) async {
   await db.execute('CREATE INDEX repayments_loan ON repayments(loan, day)');
 }
 
+// Keep schedules separate from generated occurrences to identify dates already posted.
 Future<void> addSchedules(Database db) async {
   await db.execute("""
     CREATE TABLE schedules(id INTEGER PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL,
@@ -52,6 +61,7 @@ Future<void> addSchedules(Database db) async {
   """);
 }
 
+// Add local settlement records and the allocation information needed to split costs.
 Future<void> addSettlements(Database db) async {
   // Split metadata on existing trip_expenses rows.
   // split_type: 'Equal' | 'Fixed' | 'Percent'
@@ -79,6 +89,7 @@ Future<void> addSettlements(Database db) async {
 }
 
 // A NULL payer denotes cash actually refunded from the shared pool.
+// Migrate existing transfers so a missing payer can represent a refund from pooled cash.
 Future<void> addPoolRefunds(Database db) async {
   await db
       .execute('CREATE UNIQUE INDEX members_trip_member ON members(trip,id)');
@@ -95,6 +106,7 @@ Future<void> addPoolRefunds(Database db) async {
   await db.execute('CREATE INDEX settlements_trip ON settlements(trip,id)');
 }
 
+// Create the local trip roster, contributions, submitted expenses and activity history.
 Future<void> addTrips(Database db) async {
   await db.execute(
       """CREATE TABLE trips(id INTEGER PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,
@@ -124,9 +136,11 @@ Future<void> addTrips(Database db) async {
   }
 }
 
+// SQLite calls these callbacks when opening, creating or upgrading spendly.db.
 final financeSchema = OpenDatabaseOptions(
     version: 7,
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+    // A new installation needs the base tables and every later feature.
     onCreate: (db, _) async {
       await db.execute(
           'CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, budget INTEGER NOT NULL CHECK(budget>=0))');
@@ -139,6 +153,7 @@ final financeSchema = OpenDatabaseOptions(
       await addSettlements(db);
       await addPoolRefunds(db);
     },
+    // Run only the steps missing from the installed database version.
     onUpgrade: (db, from, to) async {
       if (from < 2) await addPersonalFinance(db);
       if (from < 3) await addLoans(db);

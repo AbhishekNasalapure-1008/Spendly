@@ -1,3 +1,6 @@
+-- FACULTY EXPLANATION:
+-- "These disposable trip fixtures check membership, invitations and separation between
+-- unrelated users."
 -- Run as database owner on an isolated migrated test database.
 begin;
 set local plpgsql.check_asserts = on;

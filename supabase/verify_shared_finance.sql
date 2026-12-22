@@ -1,3 +1,6 @@
+-- FACULTY EXPLANATION:
+-- "I compare the deployed catalog with expected definitions without reading the students’
+-- financial records."
 -- Stage 4 deployment review for 09b61eee415a4f1e7ef2fa2050274cdddd065351.
 -- SQL Editor: run the whole file as postgres. No client identities, receipt objects or financial rows are read.
 -- A REVIEW can reflect PostgreSQL deparser/version differences. Inspect actual_definition before interpreting drift.

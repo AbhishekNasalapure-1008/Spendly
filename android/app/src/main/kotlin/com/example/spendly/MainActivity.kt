@@ -1,3 +1,6 @@
+// FACULTY EXPLANATION:
+// "I use Android channels to connect Flutter with sign-in callbacks, the share sheet and
+// the calendar."
 package com.example.spendly
 
 import io.flutter.embedding.android.FlutterActivity
@@ -9,11 +12,14 @@ import android.provider.CalendarContract
 import android.os.Bundle
 import io.flutter.plugin.common.EventChannel
 
+// This Activity hosts the Flutter engine and handles Android-specific requests.
 class MainActivity: FlutterActivity() {
     private var callbackSink: EventChannel.EventSink? = null
     private var pendingCode: String? = null
 
     // Consume VIEW data before Flutter or app_links can route or log the URI.
+    // Check the incoming URI and forward only the authorization code, queuing it if
+    // Flutter is still starting.
     private fun consumeCallback(intent: Intent) {
         val uri = intent.data ?: return
         intent.data = null
@@ -25,27 +31,35 @@ class MainActivity: FlutterActivity() {
         if (sink == null) pendingCode = code else sink.success(code)
     }
 
+    // Handle a sign-in link that launches a new app instance.
     override fun onCreate(savedInstanceState: Bundle?) {
         consumeCallback(intent)
         super.onCreate(savedInstanceState)
     }
 
+    // Handle a link delivered while the Activity is already running.
     override fun onNewIntent(intent: Intent) {
         consumeCallback(intent)
         super.onNewIntent(intent)
     }
 
+    // Connect Dart listeners and method calls to Android events, sharing and calendar
+    // actions.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "spendly/auth_callback")
             .setStreamHandler(object : EventChannel.StreamHandler {
+                // Remember the Flutter listener and deliver any code received before it
+                // connected.
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
                     callbackSink = events
                     pendingCode?.let { events.success(it) }
                     pendingCode = null
                 }
+                // Release the listener when Dart stops receiving callback events.
                 override fun onCancel(arguments: Any?) { callbackSink = null }
             })
+        // Handle file and text sharing requests sent through the reports channel.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "spendly/reports")
             .setMethodCallHandler { call, result ->
                 try {
@@ -77,6 +91,7 @@ class MainActivity: FlutterActivity() {
                     result.error("share_failed", "Could not share this report.", null)
                 }
             }
+        // Let Android display a calendar event for the selected recurring payment.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "spendly/calendar")
             .setMethodCallHandler { call, result ->
                 if (call.method != "addEvent") {

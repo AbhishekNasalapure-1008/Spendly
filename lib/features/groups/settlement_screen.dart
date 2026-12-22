@@ -1,3 +1,5 @@
+// FACULTY EXPLANATION:
+// "I show balances, suggested transfers and completed local payments on separate tabs."
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/schema.dart';
@@ -10,6 +12,7 @@ import 'trip_book.dart';
 
 // ─── Riverpod providers ───────────────────────────────────────────────────────
 
+// Read the selected trip’s settlement state again when trip records change.
 final settlementProvider = FutureProvider.autoDispose
     .family<SettlementState, int>((ref, tripId) async {
   ref.watch(tripRevision);
@@ -18,33 +21,41 @@ final settlementProvider = FutureProvider.autoDispose
 
 // ─── Settlement Screen ────────────────────────────────────────────────────────
 
+// The route supplies the local trip whose balances are being reviewed.
 class SettlementScreen extends ConsumerStatefulWidget {
   const SettlementScreen(this.tripId, {super.key});
   final int tripId;
+  // Create the State that manages this trip’s tabs.
   @override
   ConsumerState<SettlementScreen> createState() => _SettlementScreenState();
 }
 
+// Coordinate tab navigation and the payment dialog.
 class _SettlementScreenState extends ConsumerState<SettlementScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
 
+  // Initialize the controller that switches between the settlement tabs.
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: 3, vsync: this);
   }
 
+  // Release the tab controller when leaving the screen.
   @override
   void dispose() {
     _tab.dispose();
     super.dispose();
   }
 
+  // Use the trip ID passed by the parent widget.
   int get tripId => widget.tripId;
 
+  // Advance the trip revision so listeners recalculate balances.
   void _refresh() => ref.read(tripRevision.notifier).state++;
 
+  // Collect a transfer or pool refund and ask SettlementBook to validate it before saving.
   Future<void> _recordSettlement(SettlementState state,
       [SettlementSuggestion? hint]) async {
     // Pre-fill from suggestion if provided.
@@ -126,6 +137,7 @@ class _SettlementScreenState extends ConsumerState<SettlementScreen>
             ));
   }
 
+  // Watch the settlement calculation and present the three views of its result.
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(settlementProvider(tripId));
@@ -184,10 +196,12 @@ class _SettlementScreenState extends ConsumerState<SettlementScreen>
 
 // ─── Balances tab ─────────────────────────────────────────────────────────────
 
+// Display what the group and each participant have left to settle.
 class _BalancesTab extends StatelessWidget {
   const _BalancesTab(this.state);
   final SettlementState state;
 
+  // Build the trip summaries and one card per member.
   @override
   Widget build(BuildContext context) {
     final settled = state.balances.every((b) => b.netBalance == 0);
@@ -206,6 +220,7 @@ class _BalancesTab extends StatelessWidget {
         ]);
   }
 
+  // Explain how one member’s payments and share produce the displayed balance.
   Widget _balanceCard(MemberBalance b) {
     final net = b.netBalance;
     final sign = net > 0 ? '+' : '';
@@ -251,11 +266,13 @@ class _BalancesTab extends StatelessWidget {
 
 // ─── Suggestions tab ──────────────────────────────────────────────────────────
 
+// Present proposals separately from recorded payments.
 class _SuggestionsTab extends StatelessWidget {
   const _SuggestionsTab(this.state, {required this.onSettle});
   final SettlementState state;
   final void Function(SettlementSuggestion) onSettle;
 
+  // Show each proposed transfer and let the parent handle a selected payment.
   @override
   Widget build(BuildContext context) {
     if (state.suggestions.isEmpty) {
@@ -296,10 +313,12 @@ class _SuggestionsTab extends StatelessWidget {
 
 // ─── History tab ──────────────────────────────────────────────────────────────
 
+// Show previously recorded transfers for this trip.
 class _HistoryTab extends StatelessWidget {
   const _HistoryTab(this.state);
   final SettlementState state;
 
+  // Build the history list or the empty state for a trip with no payments.
   @override
   Widget build(BuildContext context) {
     if (state.records.isEmpty) {
@@ -333,6 +352,7 @@ class _HistoryTab extends StatelessWidget {
 
 // ─── Split picker widget (embedded in expense submission) ─────────────────────
 
+// Allow the parent form to collect equal, fixed or percentage shares.
 /// Stateful widget to let the user choose how to split an expense.
 class SplitPicker extends StatefulWidget {
   const SplitPicker({
@@ -347,15 +367,18 @@ class SplitPicker extends StatefulWidget {
   final int totalAmount;
   final void Function(String splitType, String splitData) onChanged;
 
+  // Create the State that owns individual share inputs.
   @override
   State<SplitPicker> createState() => _SplitPickerState();
 }
 
+// Keep the selected split method and one set of editable values.
 class _SplitPickerState extends State<SplitPicker> {
   String _type = 'Equal';
   final List<TextEditingController> _controllers = [];
   String? _error;
 
+  // Initialize the share fields and send their starting values to the parent.
   @override
   void initState() {
     super.initState();
@@ -363,6 +386,7 @@ class _SplitPickerState extends State<SplitPicker> {
     _emit();
   }
 
+  // Recalculate the editor when the participant count or total changes.
   @override
   void didUpdateWidget(SplitPicker old) {
     super.didUpdateWidget(old);
@@ -373,6 +397,7 @@ class _SplitPickerState extends State<SplitPicker> {
     }
   }
 
+  // Replace obsolete text controllers when the share inputs need rebuilding.
   void _rebuildControllers() {
     for (final c in _controllers) {
       c.dispose();
@@ -400,6 +425,7 @@ class _SplitPickerState extends State<SplitPicker> {
     }
   }
 
+  // Dispose each controller when leaving the split editor.
   @override
   void dispose() {
     for (final c in _controllers) {
@@ -408,6 +434,7 @@ class _SplitPickerState extends State<SplitPicker> {
     super.dispose();
   }
 
+  // Send the selected method and encoded shares back through onChanged.
   void _emit() {
     if (_type == 'Equal') {
       setState(() => _error = null);
@@ -431,6 +458,7 @@ class _SplitPickerState extends State<SplitPicker> {
     }
   }
 
+  // Render the split selector and fields for the current participants.
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

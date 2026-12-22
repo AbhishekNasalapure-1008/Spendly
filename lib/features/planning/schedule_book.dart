@@ -1,13 +1,19 @@
+// FACULTY EXPLANATION:
+// "I generate expenses for due dates and remember each occurrence to avoid posting it
+// twice."
 import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 import '../../core/schema.dart';
 
 const frequencies = ['Weekly', 'Monthly', 'Quarterly', 'Yearly'];
+// Move a stored day forward through calendar boundaries.
 int tomorrow(int day) {
   final d = fromDay(day);
   return dayKey(DateTime(d.year, d.month, d.day + 1));
 }
 
+// Find the first scheduled date on or after the requested day using the original start
+// date.
 /// Calculate each date from the original anchor, never from a clamped February date.
 int nextOccurrence(int start, String frequency, int earliest) {
   final anchor = fromDay(start), target = fromDay(earliest);
@@ -26,6 +32,8 @@ int nextOccurrence(int start, String frequency, int earliest) {
     _ => throw const FormatException('Unknown frequency')
   };
   final months = (target.year - anchor.year) * 12 + target.month - anchor.month;
+  // Clamp a January 31 schedule to February’s last day while keeping March 31 as the next
+  // anchor.
   int at(int offset) {
     final month = DateTime(anchor.year, anchor.month + offset);
     final last = DateTime(month.year, month.month + 1, 0).day;
@@ -37,13 +45,17 @@ int nextOccurrence(int start, String frequency, int earliest) {
   return candidate >= earliest ? candidate : at(offset + stride);
 }
 
+// This SQLite service maintains recurring rules and the expenses generated from them.
 class ScheduleBook {
   ScheduleBook(this.db);
   final Database db;
+  // Read schedule rows for the recurring payments screen.
   Future<List<Map<String, Object?>>> list() => db.query('schedules',
       orderBy:
           "CASE status WHEN 'Active' THEN 0 WHEN 'Paused' THEN 1 ELSE 2 END,next_day,id");
+  // Process due dates in one transaction and return the number of posted expenses.
   Future<int> catchUp(int today) => db.transaction((txn) => _post(txn, today));
+  // Walk active schedules, record due occurrences and advance each next due date.
   Future<int> _post(Transaction txn, int today) async {
     final due = await txn.query('schedules',
         where: "status='Active' AND next_day<=?", whereArgs: [today]);
@@ -78,6 +90,7 @@ class ScheduleBook {
     return processed;
   }
 
+  // Validate the schedule inputs and save the next date when creating or changing a rule.
   Future<void> save(Map<String, Object?> values, int today, {int? id}) =>
       db.transaction((txn) async {
         if ((values['title'] as String).trim().isEmpty ||
@@ -102,6 +115,7 @@ class ScheduleBook {
         }
         await _post(txn, today);
       });
+  // Apply the requested status and account for due dates around the change.
   Future<void> changeStatus(int id, String target, int today) =>
       db.transaction((txn) async {
         await _post(txn, today);
@@ -128,6 +142,7 @@ class ScheduleBook {
       });
 }
 
+// Count active occurrences through month end and add their amounts in paise.
 ({int amount, int count}) upcoming(
     List<Map<String, Object?>> rows, DateTime today) {
   final end = dayKey(DateTime(today.year, today.month + 1, 0));

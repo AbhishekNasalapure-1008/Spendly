@@ -1,3 +1,6 @@
+-- FACULTY EXPLANATION:
+-- "These disposable fixtures check rejected allocations, receipt visibility and denied
+-- financial operations."
 begin;
 set local plpgsql.check_asserts=on;
 do $$
